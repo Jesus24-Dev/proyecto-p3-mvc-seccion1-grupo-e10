@@ -32,8 +32,18 @@ export function AgencySwitcher() {
   const [agencies, memberships] = data ?? [[], []];
   const userId = session?.user.id ?? "";
 
-  // Agencias que el usuario posee o donde es miembro.
+  // Acceso "de agencia" por ROL: ADMIN/SUPERADMIN ven todas las subcuentas y
+  // pueden elegir "Todas las agencias". El administrador de sede (DISTRIBUTOR)
+  // queda acotado a sus agencias (el backend ya filtra los datos igualmente).
+  const role = session?.user.role;
+  const hasFullAccess = role === "ADMIN" || role === "SUPERADMIN";
+
+  // Agencias visibles en el selector. ADMIN/SUPERADMIN ven TODAS; el resto solo
+  // las que posee o donde es miembro.
   const accessible = useMemo(() => {
+    if (hasFullAccess) {
+      return agencies;
+    }
     const memberAgencyIds = new Set(
       memberships
         .filter((membership) => membership.user_id === userId)
@@ -44,17 +54,12 @@ export function AgencySwitcher() {
     );
     // Si no está conectado a ninguna, no lo dejamos sin acceso: muestra todas.
     return scoped.length > 0 ? scoped : agencies;
-  }, [agencies, memberships, userId]);
+  }, [agencies, memberships, userId, hasFullAccess]);
 
   const accessibleIds = useMemo(
     () => new Set(accessible.map((agency) => agency.id)),
     [accessible],
   );
-  // Acceso "de agencia" por ROL: ADMIN/SUPERADMIN ven todas las subcuentas y
-  // pueden elegir "Todas las agencias". El administrador de sede (DISTRIBUTOR)
-  // queda acotado a sus agencias (el backend ya filtra los datos igualmente).
-  const role = session?.user.role;
-  const hasFullAccess = role === "ADMIN" || role === "SUPERADMIN";
 
   const activeAgency =
     agencies.find((agency) => agency.id === activeAgencyId) ?? null;

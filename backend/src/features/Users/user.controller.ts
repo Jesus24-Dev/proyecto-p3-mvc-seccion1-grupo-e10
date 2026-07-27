@@ -3,6 +3,8 @@ import { UserService } from './user.service.js';
 import type { CreatedUser, UserResponse } from './user.types.js';
 import type { ErrorResponse } from '../../shared/error.responses.types.js';
 import { recordAudit } from '../Audit/audit.helper.js';
+import { getAuthUser } from '../Auth/auth.middleware.js';
+import { roles } from '../../generated/prisma/client.js';
 
 export class UserController {
     constructor (private userService: UserService){}
@@ -41,6 +43,27 @@ export class UserController {
     public updateUser = async (req: Request<{id: string}, {}>, res: Response<UserResponse | ErrorResponse>) => {
         try {
             const {id} = req.params;
+
+            const requester = getAuthUser(req);
+            if (!requester) {
+                return res.status(401).json({"status": "error", "message": "Necesitas iniciar sesión para acceder a este recurso."});
+            }
+
+            const target = await this.userService.getUserById(id);
+            if (!target) {
+                return res.status(404).json({"status": "error", "message": "El usuario solicitado no existe."});
+            }
+
+            // Solo un SUPERADMIN puede modificar la cuenta de otro SUPERADMIN.
+            if (target.role === roles.SUPERADMIN && requester.role !== roles.SUPERADMIN) {
+                return res.status(403).json({"status": "error", "message": "No tienes permisos para modificar una cuenta de superadministrador."});
+            }
+
+            // Solo un SUPERADMIN puede otorgar el rol SUPERADMIN (evita escalada de privilegios).
+            if (req.body?.role === roles.SUPERADMIN && requester.role !== roles.SUPERADMIN) {
+                return res.status(403).json({"status": "error", "message": "No tienes permisos para asignar el rol de superadministrador."});
+            }
+
             const user = await this.userService.updateUser(id, req.body);
             await recordAudit(req, {
                 action: "user.update",
@@ -57,6 +80,22 @@ export class UserController {
     public deleteUser = async (req: Request<{id: string}, {}>, res: Response<ErrorResponse>) => {
         try {
             const {id} = req.params;
+
+            const requester = getAuthUser(req);
+            if (!requester) {
+                return res.status(401).json({"status": "error", "message": "Necesitas iniciar sesión para acceder a este recurso."});
+            }
+
+            const target = await this.userService.getUserById(id);
+            if (!target) {
+                return res.status(404).json({"status": "error", "message": "El usuario solicitado no existe."});
+            }
+
+            // Solo un SUPERADMIN puede eliminar la cuenta de otro SUPERADMIN.
+            if (target.role === roles.SUPERADMIN && requester.role !== roles.SUPERADMIN) {
+                return res.status(403).json({"status": "error", "message": "No tienes permisos para eliminar una cuenta de superadministrador."});
+            }
+
             await this.userService.deleteUser(id);
             await recordAudit(req, {
                 action: "user.delete",

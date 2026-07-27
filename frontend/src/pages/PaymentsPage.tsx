@@ -135,6 +135,8 @@ export function PaymentsPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [toDelete, setToDelete] = useState<Payment | null>(null);
+  const [toValidate, setToValidate] = useState<Payment | null>(null);
+  const [toReject, setToReject] = useState<Payment | null>(null);
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -241,6 +243,28 @@ export function PaymentsPage() {
       target.id,
       () => paymentsApi.remove(target.id),
       "Pago eliminado.",
+    );
+  }
+
+  async function handleValidate() {
+    if (!toValidate) return;
+    const target = toValidate;
+    setToValidate(null);
+    await runAction(
+      target.id,
+      () => paymentsApi.validate(target.id),
+      "Pago validado con el banco.",
+    );
+  }
+
+  async function handleReject() {
+    if (!toReject) return;
+    const target = toReject;
+    setToReject(null);
+    await runAction(
+      target.id,
+      () => paymentsApi.reject(target.id),
+      "Pago rechazado.",
     );
   }
 
@@ -456,13 +480,7 @@ export function PaymentsPage() {
                                 size="sm"
                                 disabled={busy}
                                 aria-label={`Validar pago ${payment.reference}`}
-                                onClick={() =>
-                                  void runAction(
-                                    payment.id,
-                                    () => paymentsApi.validate(payment.id),
-                                    "Pago validado con el banco.",
-                                  )
-                                }
+                                onClick={() => setToValidate(payment)}
                               >
                                 <BadgeCheck
                                   data-icon="inline-start"
@@ -475,13 +493,7 @@ export function PaymentsPage() {
                                 size="icon-sm"
                                 disabled={busy}
                                 aria-label={`Rechazar pago ${payment.reference}`}
-                                onClick={() =>
-                                  void runAction(
-                                    payment.id,
-                                    () => paymentsApi.reject(payment.id),
-                                    "Pago rechazado.",
-                                  )
-                                }
+                                onClick={() => setToReject(payment)}
                               >
                                 <CircleSlash aria-hidden="true" />
                               </Button>
@@ -728,6 +740,54 @@ export function PaymentsPage() {
               onClick={() => void handleDelete()}
             >
               Eliminar pago
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={Boolean(toValidate)}
+        onOpenChange={(open) => !open && setToValidate(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Validar este pago?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Confirma que la referencia {toValidate?.reference} por{" "}
+              {toValidate ? formatAmount(toValidate.amount) : ""} aparece en{" "}
+              {toValidate?.bank}. El pago pasará a estado aprobado.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void handleValidate()}>
+              Validar pago
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={Boolean(toReject)}
+        onOpenChange={(open) => !open && setToReject(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Rechazar este pago?</AlertDialogTitle>
+            <AlertDialogDescription>
+              La referencia {toReject?.reference} por{" "}
+              {toReject ? formatAmount(toReject.amount) : ""} no se pudo
+              confirmar en {toReject?.bank}. El pago quedará marcado como
+              rechazado.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => void handleReject()}
+            >
+              Rechazar pago
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -9,7 +9,6 @@ import {
   CalendarRange,
   Check,
   ChevronDown,
-  DollarSign,
   LayoutGrid,
   Package,
   Pencil,
@@ -385,7 +384,12 @@ function DonutChart({ slices }: { slices: DonutSlice[] }) {
   const stroke = 26;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
-  let offset = 0;
+  // Desplazamiento acumulado de cada segmento (calculado sin mutar durante el render).
+  const offsets = slices.map((_, index) =>
+    slices
+      .slice(0, index)
+      .reduce((sum, slice) => sum + (slice.value / total) * circumference, 0),
+  );
 
   return (
     <div className="flex flex-wrap items-center gap-6">
@@ -397,7 +401,8 @@ function DonutChart({ slices }: { slices: DonutSlice[] }) {
         aria-label={`Paquetes por estado, ${total} en total`}
       >
         <g transform={`rotate(-90 ${size / 2} ${size / 2})`}>
-          {slices.map((slice) => {
+          {slices.map((slice, index) => {
+            const offset = offsets[index];
             const length = (slice.value / total) * circumference;
             const segment = (
               <circle
@@ -416,7 +421,6 @@ function DonutChart({ slices }: { slices: DonutSlice[] }) {
                 </title>
               </circle>
             );
-            offset += length;
             return segment;
           })}
         </g>

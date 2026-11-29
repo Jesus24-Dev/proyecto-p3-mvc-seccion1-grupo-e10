@@ -3,6 +3,8 @@ import { ApiRequestError } from "../api";
 import { useAuth } from "../context/AuthContext";
 import { useActiveAgency } from "../context/AgencyContext";
 
+const NOT_LOADED = Symbol("not-loaded");
+
 /**
  * Carga los datos de una página y centraliza el manejo de errores:
  * un 401/403 cierra la sesión; el resto se expone como mensaje.
@@ -13,17 +15,23 @@ export function usePageData<T>(loader: () => Promise<T>) {
   // que recargar para reflejar el nuevo alcance (vista agregada ↔ subcuenta).
   const { activeAgencyId } = useActiveAgency();
   const [data, setData] = useState<T | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isReloading, setIsReloading] = useState(false);
+  // Clave de la última carga terminada; mientras no coincida con la subcuenta
+  // activa, la página se considera cargando (sin setState síncrono en efectos).
+  const [loadedKey, setLoadedKey] = useState<string | null | typeof NOT_LOADED>(
+    NOT_LOADED,
+  );
   const [error, setError] = useState<string | null>(null);
   const loaderRef = useRef(loader);
-  loaderRef.current = loader;
+  useEffect(() => {
+    loaderRef.current = loader;
+  });
 
-  const reload = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-
+  const load = useCallback(async () => {
     try {
-      setData(await loaderRef.current());
+      const result = await loaderRef.current();
+      setData(result);
+      setError(null);
     } catch (caughtError) {
       if (
         caughtError instanceof ApiRequestError &&
@@ -38,15 +46,30 @@ export function usePageData<T>(loader: () => Promise<T>) {
           ? caughtError.message
           : "No se pudieron cargar los datos.",
       );
-    } finally {
-      setIsLoading(false);
     }
   }, [expireSession]);
 
+  const reload = useCallback(async () => {
+    setIsReloading(true);
+    setError(null);
+    await load();
+    setIsReloading(false);
+  }, [load]);
+
   useEffect(() => {
-    void reload();
+    let isCancelled = false;
     // Recarga también cuando cambia la subcuenta activa.
-  }, [reload, activeAgencyId]);
+    void load().finally(() => {
+      if (!isCancelled) {
+        setLoadedKey(activeAgencyId);
+      }
+    });
+    return () => {
+      isCancelled = true;
+    };
+  }, [load, activeAgencyId]);
+
+  const isLoading = isReloading || loadedKey !== activeAgencyId;
 
   return { data, isLoading, error, reload };
 }

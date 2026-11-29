@@ -81,11 +81,6 @@ export function AuditPage() {
   // Filtro por subcuenta: "ALL" = todas; si no, solo acciones de esa agencia.
   const [agencyFilter, setAgencyFilter] = useState("ALL");
 
-  const agencyNameById = useMemo(
-    () => new Map(agencies.map((agency) => [agency.id, agency.name])),
-    [agencies],
-  );
-
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
     return (logs ?? []).filter((log) => {

@@ -1,5 +1,5 @@
 import { useConfirm } from "@/components/shared/ConfirmDialog";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import {
   Archive,
@@ -19,7 +19,6 @@ import {
 import { agenciesApi, contactsApi, smartListsApi, tagsApi, usersApi } from "@/api";
 import { toast } from "sonner";
 import type {
-  SmartList,
   SmartListCondition,
   TrashedContact,
   UserInformation,
@@ -195,13 +194,14 @@ export function ContactsPage() {
   const [tagsByContact, setTagsByContact] = useState<Record<string, string[]>>(
     {},
   );
-  useEffect(() => {
+  // Se resincroniza (durante el render) cuando cambia el conjunto de contactos cargados.
+  const [syncedContactCount, setSyncedContactCount] = useState(-1);
+  if (contacts.length !== syncedContactCount) {
+    setSyncedContactCount(contacts.length);
     setTagsByContact(
       Object.fromEntries(contacts.map((contact) => [contact.id, contact.tags])),
     );
-    // Se resincroniza cuando cambia el conjunto de contactos cargados.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contacts.length]);
+  }
 
   const tagNames = useMemo(
     () => [...new Set(tagCatalog.map((tag) => tag.name))].sort((a, b) =>

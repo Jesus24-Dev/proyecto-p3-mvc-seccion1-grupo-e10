@@ -126,7 +126,6 @@ export function RichEmailEditor({
       editor.commands.setContent(next, { emitUpdate: false });
     }
     // Solo reacciona a cambios externos del valor.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, editor]);
 
   if (!editor) {

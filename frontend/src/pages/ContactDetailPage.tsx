@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -129,11 +129,13 @@ export function ContactDetailPage() {
   );
 
   // Sincroniza las etiquetas locales cuando carga (o cambia) el contacto.
-  useEffect(() => {
+  const [syncedContact, setSyncedContact] = useState(contact);
+  if (contact !== syncedContact) {
+    setSyncedContact(contact);
     if (contact) {
       setTags(contact.tags);
     }
-  }, [contact]);
+  }
 
   // Etiquetas del catálogo aún no aplicadas a este contacto.
   const availableTags = useMemo(

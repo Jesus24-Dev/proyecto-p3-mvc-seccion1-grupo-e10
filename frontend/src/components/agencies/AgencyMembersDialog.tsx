@@ -43,9 +43,21 @@ export function AgencyMembersDialog({
   const [members, setMembers] = useState<Membership[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [newMemberUserId, setNewMemberUserId] = useState("");
+  const [selectedUserId, setSelectedUserId] = useState("");
   const [newMemberRole, setNewMemberRole] = useState<AgencyRole>("OPERATOR");
   const [isAdding, setIsAdding] = useState(false);
+
+  // Al cambiar de agencia se reinicia el estado de carga durante el render
+  // (en vez de un efecto) para evitar renders en cascada.
+  const agencyId = agency?.id ?? null;
+  const [previousAgencyId, setPreviousAgencyId] = useState<string | null>(null);
+  if (agencyId !== previousAgencyId) {
+    setPreviousAgencyId(agencyId);
+    if (agencyId) {
+      setIsLoading(true);
+      setError(null);
+    }
+  }
 
   const userById = useMemo(
     () => new Map(users.map((user) => [user.id, user])),
@@ -63,8 +75,6 @@ export function AgencyMembersDialog({
     }
 
     let isCancelled = false;
-    setIsLoading(true);
-    setError(null);
 
     membershipsApi
       .list(agency.id)
@@ -101,9 +111,10 @@ export function AgencyMembersDialog({
     };
   }, [agency, expireSession]);
 
-  useEffect(() => {
-    setNewMemberUserId(availableUsers[0]?.id ?? "");
-  }, [availableUsers]);
+  // Usuario elegido; si deja de estar disponible se usa el primero de la lista.
+  const newMemberUserId = availableUsers.some((user) => user.id === selectedUserId)
+    ? selectedUserId
+    : (availableUsers[0]?.id ?? "");
 
   async function handleAddMember() {
     if (!agency || !newMemberUserId) {
@@ -267,7 +278,7 @@ export function AgencyMembersDialog({
                   label: user.email,
                 }))}
                 value={newMemberUserId}
-                onValueChange={(value) => setNewMemberUserId(value as string)}
+                onValueChange={(value) => setSelectedUserId(value as string)}
               >
                 <SelectTrigger aria-label="Usuario a agregar" className="w-full">
                   <SelectValue />

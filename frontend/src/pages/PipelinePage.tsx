@@ -75,7 +75,7 @@ function contactLabel(
 }
 
 export function PipelinePage() {
-  const { data, isLoading, error, reload } = usePageData(() =>
+  const { data, isLoading, error } = usePageData(() =>
     Promise.all([
       packagesApi.list(),
       pipelineStagesApi.list(),

@@ -34,13 +34,21 @@ export function VerifyEmailPage() {
   const [resendMsg, setResendMsg] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
 
+  // Al cambiar el token se reinicia el estado durante el render (no en el efecto).
+  const [previousToken, setPreviousToken] = useState(token);
+  if (token !== previousToken) {
+    setPreviousToken(token);
+    if (token) {
+      setStatus("loading");
+      setMessage(null);
+    }
+  }
+
   useEffect(() => {
     if (!token) {
       return;
     }
     let active = true;
-    setStatus("loading");
-    setMessage(null);
     authApi
       .verifyEmail(token)
       .then((result) => {

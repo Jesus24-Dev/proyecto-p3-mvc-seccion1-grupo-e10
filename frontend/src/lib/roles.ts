@@ -11,7 +11,7 @@ export function roleLabel(role: UserRole) {
   const labels: Record<UserRole, string> = {
     USER: "Cliente",
     ADMIN: "Administrador",
-    DISTRIBUTOR: "Distribuidor",
+    DISTRIBUTOR: "Operador de sede",
     SUPERADMIN: "Superadministrador",
   };
 

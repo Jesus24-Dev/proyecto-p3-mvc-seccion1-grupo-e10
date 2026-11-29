@@ -69,7 +69,7 @@ const navigationItems = [
   { to: "/admin/orders", label: "Envíos", icon: Package, group: "Operaciones" },
   { to: "/admin/packages", label: "Paquetes", icon: Boxes, group: "Operaciones" },
   { to: "/admin/pipeline", label: "Pipeline", icon: KanbanSquare, group: "Operaciones" },
-  { to: "/admin/payments", label: "Transacciones", icon: Banknote, group: "Operaciones" },
+  { to: "/admin/payments", label: "Pagos", icon: Banknote, group: "Operaciones" },
   { to: "/admin/contacts", label: "Contactos", icon: BookUser, group: "CRM" },
   { to: "/admin/conversations", label: "Correos enviados", icon: MessageCircle, group: "CRM" },
   { to: "/admin/automations", label: "Automatizaciones", icon: Workflow, group: "CRM" },

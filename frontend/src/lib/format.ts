@@ -75,7 +75,7 @@ export function orderStatusLabel(status: TransferStatus): string {
     IN_REVIEW: "En revisión",
     PROCESSING: "En ruta",
     READY_FOR_PICKUP: "Disponible para retiro",
-    COMPLETED: "Entregado",
+    COMPLETED: "Completado",
     CANCELLED: "Cancelado",
     FAILED: "Fallido",
     REFUNDED: "Reembolsado",

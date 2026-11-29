@@ -1,4 +1,10 @@
-import { put } from "@vercel/blob";
+import { get, put } from "@vercel/blob";
+
+export type PackageImage = {
+  stream: ReadableStream<Uint8Array>;
+  contentType: string;
+  size: number;
+};
 
 export class UploadServiceError extends Error {
   constructor(
@@ -49,7 +55,7 @@ function sanitizeFilename(filename: string): string {
 
 export class UploadService {
   /**
-   * Sube una imagen a Vercel Blob y devuelve su URL pública. Guarda las fotos
+   * Sube una imagen a Vercel Blob y devuelve la ruta `/uploads/images/<pathname>` con la que el backend la sirve. Guarda las fotos
    * bajo el prefijo "packages/" con un sufijo aleatorio para evitar colisiones.
    */
   async uploadPackageImage(
@@ -90,17 +96,50 @@ export class UploadService {
 
     try {
       const blob = await put(`packages/${sanitizeFilename(filename)}`, file, {
-        access: "public",
+        access: "private",
         contentType: normalizedType,
         addRandomSuffix: true,
       });
-      return blob.url;
+      // La tienda es privada: la URL del blob no se puede abrir directamente.
+      // Se devuelve una ruta propia que el backend sirve leyendo el blob.
+      return `/uploads/images/${blob.pathname}`;
     } catch (error) {
       console.error("[uploads] Error subiendo a Vercel Blob:", error);
       throw new UploadServiceError(
         "No se pudo subir la imagen al almacenamiento. Intenta de nuevo.",
         502,
       );
+    }
+  }
+
+  /**
+   * Lee una imagen del blob privado. Devuelve null si el pathname no es válido
+   * (no empieza por "packages/", contiene ".." o caracteres de control) o si
+   * el blob no existe.
+   */
+  async getPackageImage(
+    pathname: string,
+  ): Promise<PackageImage | null> {
+    if (
+      !pathname.startsWith("packages/") ||
+      pathname.split("/").includes("..") ||
+      pathname.includes("\\") ||
+      // eslint-disable-next-line no-control-regex
+      /[\u0000-\u001f\u007f]/.test(pathname)
+    ) {
+      return null;
+    }
+    try {
+      const result = await get(pathname, { access: "private" });
+      if (!result || result.statusCode !== 200) return null;
+      return {
+        stream: result.stream,
+        contentType: result.blob.contentType,
+        size: result.blob.size,
+      };
+    } catch (error) {
+      console.error("[uploads] Error leyendo de Vercel Blob:", error);
+      return null;
     }
   }
 }

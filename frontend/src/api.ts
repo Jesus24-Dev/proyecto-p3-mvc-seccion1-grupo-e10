@@ -58,6 +58,13 @@ import type {
 } from "./types";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "";
+// Las fotos nuevas se guardan como ruta relativa (/uploads/images/...) que sirve
+// el backend; si la API vive en otro origen hay que anteponerle su URL base.
+// Las URLs absolutas y los data-URI antiguos se dejan intactos.
+export function imageSrc(url: string): string {
+  return url.startsWith("/uploads/") ? `${API_URL}${url}` : url;
+}
+
 const SESSION_STORAGE_KEY = "dr-logistics-admin-session";
 
 export class ApiRequestError extends Error {

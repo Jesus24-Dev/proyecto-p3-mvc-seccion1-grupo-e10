@@ -21,7 +21,12 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { contactsApi, packagesApi, pipelineStagesApi } from "@/api";
+import {
+  contactsApi,
+  imageSrc,
+  packagesApi,
+  pipelineStagesApi,
+} from "@/api";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -657,7 +662,7 @@ function PackageDetailDialog({
                     className="size-16 overflow-hidden rounded-md border"
                   >
                     <img
-                      src={url}
+                      src={imageSrc(url)}
                       alt={`Foto ${i + 1}`}
                       className="size-full object-cover"
                     />

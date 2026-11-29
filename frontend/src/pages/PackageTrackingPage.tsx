@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Check, Copy, MapPin, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { agenciesApi, packagesApi } from "@/api";
+import { agenciesApi, imageSrc, packagesApi } from "@/api";
 import { useAuth } from "@/context/AuthContext";
 import { isSuperAdmin } from "@/lib/roles";
 import { PackageStatusPill } from "@/components/shared/pills";
@@ -261,7 +261,7 @@ export function PackageTrackingPage() {
                 className="block size-24 overflow-hidden rounded-lg border transition-opacity hover:opacity-90"
               >
                 <img
-                  src={url}
+                  src={imageSrc(url)}
                   alt={`Foto ${index + 1} de ${tracking.tracking_code}`}
                   className="size-full object-cover"
                 />

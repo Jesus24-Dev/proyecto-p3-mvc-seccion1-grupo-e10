@@ -109,6 +109,10 @@ export default defineConfig(({ mode }) => {
           target: backendTarget,
           changeOrigin: true,
         },
+        "/uploads": {
+          target: backendTarget,
+          changeOrigin: true,
+        },
         "/smart-lists": {
           target: backendTarget,
           changeOrigin: true,

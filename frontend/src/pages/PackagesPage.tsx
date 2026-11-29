@@ -12,7 +12,14 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-import { contactsApi, ordersApi, packagesApi, uploadsApi, usersApi } from "@/api";
+import {
+  contactsApi,
+  imageSrc,
+  ordersApi,
+  packagesApi,
+  uploadsApi,
+  usersApi,
+} from "@/api";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PackageStatusPill } from "@/components/shared/pills";
@@ -625,7 +632,7 @@ export function PackagesPage() {
                         {item.image_urls.length > 0 ? (
                           <span className="relative block size-10 overflow-hidden rounded-md border">
                             <img
-                              src={item.image_urls[0]}
+                              src={imageSrc(item.image_urls[0])}
                               alt={`Foto de ${item.tracking_code}`}
                               className="size-full object-cover"
                             />
@@ -793,7 +800,7 @@ export function PackagesPage() {
                     className="group relative size-16 overflow-hidden rounded-md border"
                   >
                     <img
-                      src={url}
+                      src={imageSrc(url)}
                       alt={`Foto ${index + 1}`}
                       className="size-full object-cover"
                     />

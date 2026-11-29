@@ -72,6 +72,14 @@ export default defineConfig(({ mode }) => {
         "/tracking": {
           target: backendTarget,
           changeOrigin: true,
+          // La ruta pública del SPA (/tracking, /tracking/:code, /tracking?envio_id=…)
+          // comparte prefijo con la API pública de rastreo (GET /tracking/:code).
+          // Las navegaciones del navegador (Accept: text/html) se sirven desde el
+          // SPA; solo las peticiones de datos (fetch, Accept */*) van al backend.
+          bypass: (req) =>
+            req.headers.accept?.includes("text/html")
+              ? "/index.html"
+              : undefined,
         },
         "/ai": {
           target: backendTarget,

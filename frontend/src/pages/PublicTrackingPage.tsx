@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Package, Search } from "lucide-react";
 import { ApiRequestError, trackingApi } from "@/api";
 import { PackageStatusPill } from "@/components/shared/pills";
@@ -19,9 +19,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { PublicTracking } from "@/types";
 
 export function PublicTrackingPage() {
-  const { code } = useParams();
+  const { code: codeParam } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const [query, setQuery] = useState(code ?? "");
+
+  // La guía de envío puede llegar por la ruta (/tracking/:code) o por el
+  // parámetro de consulta (/tracking?envio_id=…). Ambas apuntan al mismo
+  // tracking_code del paquete; la guía ES el código de rastreo.
+  const code = codeParam ?? searchParams.get("envio_id") ?? "";
+
+  const [query, setQuery] = useState(code);
   const [tracking, setTracking] = useState<PublicTracking | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,10 +36,10 @@ export function PublicTrackingPage() {
   // Sincroniza el campo con el código de la URL al navegar y limpia el
   // resultado anterior si se vuelve a la vista sin código (ajuste de estado
   // durante el render, no en un efecto).
-  const [syncedCode, setSyncedCode] = useState(code ?? "");
-  if ((code ?? "") !== syncedCode) {
-    setSyncedCode(code ?? "");
-    setQuery(code ?? "");
+  const [syncedCode, setSyncedCode] = useState(code);
+  if (code !== syncedCode) {
+    setSyncedCode(code);
+    setQuery(code);
     if (!code) {
       setTracking(null);
       setError(null);
@@ -74,7 +81,8 @@ export function PublicTrackingPage() {
     event.preventDefault();
     const trimmed = query.trim();
     if (trimmed) {
-      navigate(`/track/${encodeURIComponent(trimmed)}`);
+      // URL pública canónica y compartible: /tracking?envio_id=<guía>.
+      navigate(`/tracking?envio_id=${encodeURIComponent(trimmed)}`);
     }
   }
 

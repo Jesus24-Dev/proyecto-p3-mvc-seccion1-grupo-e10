@@ -456,7 +456,7 @@ export function OrdersPage() {
                     <TableHead className="hidden lg:table-cell">
                       Cliente
                     </TableHead>
-                    <TableHead className="hidden xl:table-cell">
+                    <TableHead className="hidden min-[1600px]:table-cell">
                       Registrado por
                     </TableHead>
                     <TableHead
@@ -527,7 +527,7 @@ export function OrdersPage() {
                         <TableCell className="hidden lg:table-cell">
                           {recipientLabel(order)}
                         </TableCell>
-                        <TableCell className="hidden xl:table-cell">
+                        <TableCell className="hidden max-w-56 truncate text-muted-foreground min-[1600px]:table-cell">
                           {client?.email ?? "—"}
                         </TableCell>
                         <TableCell className="text-right font-medium tabular-nums">

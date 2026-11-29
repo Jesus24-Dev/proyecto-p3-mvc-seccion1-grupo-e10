@@ -6,6 +6,7 @@ import {
   BookUser,
   Boxes,
   Building2,
+  CircleHelp,
   Cog,
   LayoutDashboard,
   LogOut,
@@ -43,7 +44,16 @@ import { useTheme } from "@/context/ThemeContext";
 import { isNetworkAdmin, isSuperAdmin, roleLabel } from "@/lib/roles";
 import { useActiveAgency } from "@/context/AgencyContext";
 import { AgencySwitcher } from "@/components/layout/AgencySwitcher";
+import { useOnboarding } from "@/hooks/useOnboarding";
 import { NotificationBell } from "@/components/layout/NotificationBell";
+
+// Identificadores data-tour de los ítems del menú que usa el recorrido guiado.
+const NAV_TOUR_IDS: Record<string, string> = {
+  "/admin/orders": "nav-orders",
+  "/admin/pipeline": "nav-pipeline",
+  "/admin/contacts": "nav-contacts",
+  "/admin/automations": "nav-automations",
+};
 
 // Orden de los grupos del menú lateral.
 const NAV_GROUPS = [
@@ -148,6 +158,7 @@ function NavigationList({
                 key={item.to}
                 to={item.to}
                 end={item.end}
+                data-tour={NAV_TOUR_IDS[item.to]}
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   cn(
@@ -191,6 +202,7 @@ export function AppLayout() {
   const { mode, toggleMode } = useTheme();
   const { activeAgencyId } = useActiveAgency();
   const location = useLocation();
+  const startTour = useOnboarding(session?.user.id);
 
   // Rutas ocultas del menú según rol y vista activa.
   const hiddenNavPaths = useMemo(() => {
@@ -244,6 +256,7 @@ export function AppLayout() {
   return (
     <div className="flex min-h-svh bg-background">
       <aside
+        data-tour="sidebar"
         className={cn(
           "sticky top-0 hidden h-svh shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 md:flex",
           isCollapsed ? "w-16" : "w-60",
@@ -299,16 +312,19 @@ export function AppLayout() {
             >
               <PanelLeft aria-hidden="true" />
             </Button>
-            <div className="hidden md:block">
+            <div className="hidden md:block" data-tour="agency-switcher">
               <AgencySwitcher />
             </div>
           </div>
 
           <div className="flex items-center gap-1">
-          <NotificationBell />
+          <span className="inline-flex" data-tour="notifications">
+            <NotificationBell />
+          </span>
           <Button
             variant="ghost"
             size="icon"
+            data-tour="theme-toggle"
             aria-label={mode === "dark" ? "Modo claro" : "Modo oscuro"}
             onClick={toggleMode}
           >
@@ -319,11 +335,23 @@ export function AppLayout() {
             )}
           </Button>
 
+          <Button
+            variant="ghost"
+            size="icon"
+            data-tour="tour-button"
+            title="Recorrido guiado"
+            aria-label="Recorrido guiado"
+            onClick={startTour}
+          >
+            <CircleHelp aria-hidden="true" />
+          </Button>
+
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
                 <button
                   type="button"
+                  data-tour="profile-menu"
                   aria-label={`Cuenta: ${email}`}
                   className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary transition-colors outline-none hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-ring"
                 >

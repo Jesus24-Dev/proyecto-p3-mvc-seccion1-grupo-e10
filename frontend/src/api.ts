@@ -37,6 +37,8 @@ import type {
   LoginPayload,
   Membership,
   Order,
+  OrderShareLink,
+  PublicOrder,
   Package,
   PipelineStage,
   CreateStagePayload,
@@ -341,6 +343,10 @@ export const ordersApi = {
     request<void>(`/orders/${id}`, {
       method: "DELETE",
     }),
+  share: (id: string) =>
+    request<OrderShareLink>(`/orders/${id}/share`, { method: "POST" }),
+  unshare: (id: string) =>
+    request<void>(`/orders/${id}/share`, { method: "DELETE" }),
 };
 
 export const packagesApi = {
@@ -419,6 +425,12 @@ export const trackingApi = {
   get: (code: string) =>
     request<PublicTracking>(
       `/tracking/${encodeURIComponent(code)}`,
+      undefined,
+      false,
+    ),
+  getOrder: (token: string) =>
+    request<PublicOrder>(
+      `/tracking/orders/${encodeURIComponent(token)}`,
       undefined,
       false,
     ),

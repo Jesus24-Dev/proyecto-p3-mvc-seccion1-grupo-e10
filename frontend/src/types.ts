@@ -96,6 +96,36 @@ export interface Order {
   description: string;
   amount: number;
   status: TransferStatus;
+  /** Token del enlace público; null si el envío no está compartido. */
+  share_token?: string | null;
+}
+
+/** Enlace público de un envío. */
+export interface OrderShareLink {
+  share_token: string;
+  url_path: string;
+}
+
+/** Vista pública de un envío compartido (sin datos personales). */
+export interface PublicOrder {
+  status: TransferStatus;
+  date_received: string;
+  date_arrived: string;
+  origin: { name: string; location: string };
+  destination: { name: string; location: string };
+  packages: {
+    tracking_code: string;
+    description: string;
+    status: PackageStatus;
+    weight_kg: number;
+    image_url: string | null;
+    last_event: {
+      status: PackageStatus;
+      note: string;
+      created_at: string;
+      agency_name: string | null;
+    } | null;
+  }[];
 }
 
 /** Un paquete a crear en línea junto con su envío. */

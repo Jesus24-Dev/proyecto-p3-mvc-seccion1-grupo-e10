@@ -7,12 +7,14 @@ import {
   Pencil,
   Plus,
   Search,
+  Share2,
   Trash2,
   X,
 } from "lucide-react";
 import { agenciesApi, contactsApi, ordersApi, usersApi } from "@/api";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { ShareOrderDialog } from "@/components/orders/ShareOrderDialog";
 import { OrderStatusPill } from "@/components/shared/pills";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -136,6 +138,7 @@ export function OrdersPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [orderToDelete, setOrderToDelete] = useState<Order | null>(null);
+  const [orderToShare, setOrderToShare] = useState<Order | null>(null);
   const [notice, setNotice] = useState<{
     text: string;
     tone: "success" | "danger";
@@ -503,6 +506,14 @@ export function OrdersPage() {
                           <Button
                             variant="ghost"
                             size="icon-sm"
+                            aria-label={`Compartir envío ${order.description}`}
+                            onClick={() => setOrderToShare(order)}
+                          >
+                            <Share2 aria-hidden="true" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
                             className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                             aria-label={`Eliminar envío ${order.description}`}
                             onClick={() => setOrderToDelete(order)}
@@ -836,6 +847,11 @@ export function OrdersPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ShareOrderDialog
+        order={orderToShare}
+        onClose={() => setOrderToShare(null)}
+      />
 
       <AlertDialog
         open={Boolean(orderToDelete)}

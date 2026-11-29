@@ -26,7 +26,8 @@ export class OrderRepository {
                 destination_agency_id: true,
                 description: true,
                 amount: true,
-                status: true
+                status: true,
+                share_token: true
             }
         });
     }
@@ -43,8 +44,48 @@ export class OrderRepository {
                 destination_agency_id: true,
                 description: true,
                 amount: true,
-                status: true
+                status: true,
+                share_token: true
             }
+        });
+    }
+
+    async setShareToken(id: string, share_token: string | null): Promise<void>{
+        await prisma.orders.update({ where: {id}, data: { share_token } });
+    }
+
+    /** Envío compartido para la vista pública: solo campos sin datos personales. */
+    async findPublicByShareToken(token: string) {
+        return await prisma.orders.findUnique({
+            where: { share_token: token },
+            select: {
+                status: true,
+                date_received: true,
+                date_arrived: true,
+                origin_agency: { select: { name: true, location: true } },
+                destination_agency: { select: { name: true, location: true } },
+                packages: {
+                    where: { deleted_at: null },
+                    orderBy: { created_at: "asc" },
+                    select: {
+                        tracking_code: true,
+                        description: true,
+                        status: true,
+                        weight_kg: true,
+                        image_urls: true,
+                        events: {
+                            orderBy: { created_at: "desc" },
+                            take: 1,
+                            select: {
+                                status: true,
+                                note: true,
+                                created_at: true,
+                                agency: { select: { name: true } },
+                            },
+                        },
+                    },
+                },
+            },
         });
     }
 

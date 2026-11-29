@@ -24,6 +24,7 @@ import { EmailBuilderPage } from "@/pages/EmailBuilderPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { PackageTrackingPage } from "@/pages/PackageTrackingPage";
 import { PublicTrackingPage } from "@/pages/PublicTrackingPage";
+import { PublicOrderPage } from "@/pages/PublicOrderPage";
 import { VerifyEmailPage } from "@/pages/VerifyEmailPage";
 import { PasswordResetPage } from "@/pages/PasswordResetPage";
 import { MagicLinkPage } from "@/pages/MagicLinkPage";
@@ -78,6 +79,7 @@ function App() {
       {/* Alias público /tracking → misma página de rastreo por guía. */}
       <Route path="/tracking" element={<PublicTrackingPage />} />
       <Route path="/tracking/:code" element={<PublicTrackingPage />} />
+      <Route path="/envio/:token" element={<PublicOrderPage />} />
       <Route path="/verify" element={<VerifyEmailPage />} />
       <Route path="/verify/:token" element={<VerifyEmailPage />} />
       <Route path="/forgot" element={<PasswordResetPage />} />

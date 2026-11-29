@@ -34,5 +34,29 @@ export interface OrderResponse {
     description: string;
     amount: number;
     status: TransferStatus
+    share_token: string | null
 }
 
+
+export interface ShareLinkResponse {
+    share_token: string;
+    url_path: string;
+}
+
+export interface PublicOrderPackage {
+    tracking_code: string;
+    description: string;
+    status: string;
+    weight_kg: number;
+    image_url: string | null;
+    last_event: { status: string; note: string; created_at: Date; agency_name: string | null } | null;
+}
+
+export interface PublicOrderResponse {
+    status: TransferStatus;
+    date_received: Date;
+    date_arrived: Date;
+    origin: { name: string; location: string };
+    destination: { name: string; location: string };
+    packages: PublicOrderPackage[];
+}

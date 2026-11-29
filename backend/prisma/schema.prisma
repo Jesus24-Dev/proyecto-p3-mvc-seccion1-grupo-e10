@@ -346,6 +346,8 @@ model orders {
   description String
   amount Float
   status transfer_status @default(CREATED)
+  // Token del enlace público de seguimiento (/envio/<token>). null = sin compartir.
+  share_token String? @unique
 
   //Relation with user
   user_id String

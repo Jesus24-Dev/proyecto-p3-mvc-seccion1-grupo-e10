@@ -20,5 +20,7 @@ router.get('/:id', controller.getOrderById);
 router.post('/', validate(CreateOrderSchema), controller.createOrder);
 router.put('/:id', validate(UpdateOrderSchema), controller.updateOrder);
 router.delete('/:id', controller.deleteOrder);
+router.post('/:id/share', controller.shareOrder);
+router.delete('/:id/share', controller.unshareOrder);
 
 export const OrderRoutes = router;

@@ -1,6 +1,6 @@
 import type {Request, Response} from 'express';
 import { OrderService, OrderNotFoundError } from './order.service';
-import type { OrderResponse } from './order.types';
+import type { OrderResponse, ShareLinkResponse } from './order.types';
 import type { ErrorResponse } from '../../shared/error.responses.types';
 import type { CreateOrderBody, UpdateOrderBody } from './order.schema';
 import { fireOrderCompleted, safeFire } from '../Automations/engine/index.js';
@@ -129,6 +129,63 @@ export class OrderController {
                 return res.status(404).json({"status": "error", "message": "La orden solicitada no existe."})
             }
             return res.status(500).json({"status": "error", "message": "No se pudo eliminar la orden."})
+        }
+    }
+
+    // Carga el envío y valida el alcance de escritura. Devuelve null si ya respondió.
+    private async loadWritableOrder(req: Request<{id: string}>, res: Response<any>) {
+        const existing = await this.orderService.getOrderById(req.params.id);
+        if (!existing) {
+            res.status(404).json({"status": "error", "message": "La orden solicitada no existe."});
+            return null;
+        }
+        const scope = await resolveWriteScope(req);
+        if (!scopeAllowsAnyAgency(scope, [existing.origin_agency_id, existing.destination_agency_id])) {
+            res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."});
+            return null;
+        }
+        return existing;
+    }
+
+    public shareOrder = async (req: Request<{id: string}>, res: Response<ShareLinkResponse | ErrorResponse>) => {
+        try {
+            const existing = await this.loadWritableOrder(req, res);
+            if (!existing) return;
+            const created = !existing.share_token;
+            const share_token = await this.orderService.ensureShareToken(existing);
+            if (created) {
+                await recordAudit(req, {
+                    action: "order.share",
+                    entity: "order",
+                    entity_id: existing.id,
+                    detail: `Compartió la orden ${existing.id} con un enlace público`,
+                    agency_id: existing.origin_agency_id,
+                });
+            }
+            return res.status(200).json({ share_token, url_path: `/envio/${share_token}` });
+        } catch (error) {
+            return res.status(500).json({"status": "error", "message": "No se pudo generar el enlace."})
+        }
+    }
+
+    public unshareOrder = async (req: Request<{id: string}>, res: Response<ErrorResponse>) => {
+        try {
+            const existing = await this.loadWritableOrder(req, res);
+            if (!existing) return;
+            await this.orderService.revokeShareToken(existing.id);
+            await recordAudit(req, {
+                action: "order.unshare",
+                entity: "order",
+                entity_id: existing.id,
+                detail: `Revocó el enlace público de la orden ${existing.id}`,
+                agency_id: existing.origin_agency_id,
+            });
+            return res.status(204).json();
+        } catch (error) {
+            if (error instanceof OrderNotFoundError) {
+                return res.status(404).json({"status": "error", "message": "La orden solicitada no existe."})
+            }
+            return res.status(500).json({"status": "error", "message": "No se pudo revocar el enlace."})
         }
     }
 }

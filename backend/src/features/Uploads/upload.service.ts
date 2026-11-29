@@ -11,13 +11,27 @@ export class UploadServiceError extends Error {
 }
 
 // Formatos de imagen admitidos para las fotos de paquetes.
-const ALLOWED_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-  "image/avif",
-]);
+const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+// Detecta el tipo real por los primeros bytes (no confía en el Content-Type).
+function detectImageType(buf: Buffer): string | null {
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff)
+    return "image/jpeg";
+  if (
+    buf.length >= 8 &&
+    buf.subarray(0, 8).equals(
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    )
+  )
+    return "image/png";
+  if (
+    buf.length >= 12 &&
+    buf.toString("ascii", 0, 4) === "RIFF" &&
+    buf.toString("ascii", 8, 12) === "WEBP"
+  )
+    return "image/webp";
+  return null;
+}
 
 // Tope de seguridad (el frontend ya reduce a ~1600px antes de subir).
 const MAX_BYTES = 16 * 1024 * 1024;
@@ -43,12 +57,6 @@ export class UploadService {
     contentType: string,
     filename: string,
   ): Promise<string> {
-    if (!process.env.BLOB_READ_WRITE_TOKEN?.trim()) {
-      throw new UploadServiceError(
-        "El almacenamiento de imágenes no está configurado. Define BLOB_READ_WRITE_TOKEN.",
-        500,
-      );
-    }
     if (!file || file.length === 0) {
       throw new UploadServiceError(
         "No se recibió ninguna imagen para subir.",
@@ -58,14 +66,25 @@ export class UploadService {
     if (file.length > MAX_BYTES) {
       throw new UploadServiceError(
         "La imagen supera el tamaño máximo permitido (16 MB).",
-        413,
+        400,
       );
     }
     const normalizedType = contentType.split(";")[0]?.trim().toLowerCase() ?? "";
-    if (!ALLOWED_TYPES.has(normalizedType)) {
+    const detectedType = detectImageType(file);
+    if (
+      !ALLOWED_TYPES.has(normalizedType) ||
+      !detectedType ||
+      detectedType !== normalizedType
+    ) {
       throw new UploadServiceError(
-        "Formato de imagen no admitido. Usa JPG, PNG, WEBP, GIF o AVIF.",
-        415,
+        "Formato de imagen no admitido. Sube un archivo JPG, PNG o WEBP válido.",
+        400,
+      );
+    }
+    if (!process.env.BLOB_READ_WRITE_TOKEN?.trim()) {
+      throw new UploadServiceError(
+        "El almacenamiento de imágenes no está disponible por ahora. Intenta más tarde.",
+        503,
       );
     }
 

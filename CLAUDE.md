@@ -1,3 +1,12 @@
+## Checks
+
+Run before you say a change is done:
+- Backend: `cd backend && npm test && npx tsc --noEmit -p .`
+- Frontend: `cd frontend && npm run lint && npm run build`. Typecheck through `npm run build` (`tsc -b`); plain `tsc --noEmit` checks zero files here.
+- UI smoke (needs the stack running): `cd frontend && npm run test:e2e`. See `frontend/e2e/README.md`.
+
+Code review rules live in `CODING_STANDARDS.md`.
+
 ## Agent skills
 
 ### Issue tracker

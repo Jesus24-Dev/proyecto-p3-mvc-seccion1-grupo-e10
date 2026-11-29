@@ -245,7 +245,7 @@ export function ComponentDiagram() {
       fill="currentColor"
       className="text-foreground"
       role="img"
-      aria-label="Diagrama de componentes del sistema. El panel del navegador requiere tres interfaces de la API: API REST con Bearer JWT, el stream SSE de ejecuciones y el rastreo público. La API Express agrupa App HTTP, middleware de acceso, validación Zod, los módulos MVC, el motor de automatizaciones, Prisma Client y el mailer; provee además un webhook público y requiere PostgreSQL, OpenAI, Vercel Blob y Resend."
+      aria-label="Diagrama de componentes del sistema. El panel del navegador requiere tres interfaces de la API: API REST con Bearer JWT, el stream SSE de ejecuciones y el rastreo público. La API Express agrupa App HTTP, middleware de acceso, validación Zod, los módulos MVC, el motor de automatizaciones, Prisma Client y el mailer; provee además un webhook público y requiere PostgreSQL, Gemini, Vercel Blob y Resend."
     >
       <defs>
         <marker
@@ -551,7 +551,7 @@ export function ComponentDiagram() {
         y={360}
         w={222}
         h={56}
-        name="OpenAI API"
+        name="Gemini API"
         lines={["HTTPS · gpt-4o-mini", "redacta emails y flujos"]}
         external
       />
@@ -732,7 +732,7 @@ node "Servidor API :3000" {
 }
 
 database "PostgreSQL 17\\ndr_logistics_ca" as DB
-component "OpenAI API"      as OpenAI  <<external>>
+component "Gemini API"      as Gemini  <<external>>
 component "Vercel Blob"     as Blob    <<external>>
 component "Resend API"      as Resend  <<external>>
 component "Sistema externo" as Ext     <<external>>
@@ -754,11 +754,11 @@ Ext       ..> IHook  : dispara
 ' Interfaces requeridas por la API
 interface "SQL :5432"    as ISql
 interface "HTTPS resend" as IMail
-interface "HTTPS openai" as IAi
+interface "HTTPS gemini" as IAi
 interface "HTTPS blob"   as IBlob
 DB     -- ISql
 Resend -- IMail
-OpenAI -- IAi
+Gemini -- IAi
 Blob   -- IBlob
 Prisma ..> ISql
 Mailer ..> IMail

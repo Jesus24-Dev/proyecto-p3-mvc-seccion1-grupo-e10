@@ -1,3 +1,9 @@
+import {
+  AiNotConfiguredError,
+  AiProviderError,
+  generateText,
+} from "../../shared/ai.js";
+
 export class AiServiceError extends Error {
   constructor(
     message: string,
@@ -11,9 +17,6 @@ export class AiServiceError extends Error {
 // Tipos de paso válidos que la IA puede proponer (sin ramificación por ahora).
 const ALLOWED_STEP_KINDS = [
   "wait",
-  "send_whatsapp",
-  "send_instagram",
-  "send_messenger",
   "send_email",
   "add_tag",
   "send_webhook",
@@ -29,56 +32,21 @@ const TRIGGER_EVENTS = [
 ];
 
 /**
- * Llama al modelo (OpenAI Chat Completions) pidiendo salida JSON. La clave se
- * lee solo en el backend; si falta, lanza un error 503 manejable.
+ * Llama a Gemini pidiendo salida JSON. Traduce los errores del proveedor a
+ * AiServiceError (503 si falta la clave, 502 si el proveedor falla).
  */
 async function callModel(system: string, user: string): Promise<string> {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
-    throw new AiServiceError(
-      "La generación con IA no está configurada. Define OPENAI_API_KEY en el servidor.",
-      503,
-    );
-  }
-  const model = process.env.OPENAI_MODEL ?? "gpt-4o-mini";
-
-  let response: Response;
   try {
-    response = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.5,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: user },
-        ],
-      }),
-    });
-  } catch {
-    throw new AiServiceError("No se pudo contactar al proveedor de IA.", 502);
+    return await generateText({ system, prompt: user, json: true, temperature: 0.5 });
+  } catch (error) {
+    if (error instanceof AiNotConfiguredError) {
+      throw new AiServiceError(error.message, 503);
+    }
+    if (error instanceof AiProviderError) {
+      throw new AiServiceError(error.message, 502);
+    }
+    throw error;
   }
-
-  if (!response.ok) {
-    throw new AiServiceError(
-      `El proveedor de IA respondió con error (${response.status}).`,
-      502,
-    );
-  }
-
-  const payload = (await response.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
-  };
-  const content = payload.choices?.[0]?.message?.content;
-  if (!content) {
-    throw new AiServiceError("La IA no devolvió contenido utilizable.", 502);
-  }
-  return content;
 }
 
 function parseJson<T>(raw: string): T {
@@ -124,9 +92,6 @@ export class AiService {
       "Devuelve SOLO un objeto JSON con: name (string) y steps (array).",
       "Cada step es un objeto con 'kind' y sus campos. Tipos permitidos y campos:",
       "- wait: { amount:number, unit:'minutes'|'hours'|'days' }",
-      "- send_whatsapp: { message:string }",
-      "- send_instagram: { message:string }",
-      "- send_messenger: { message:string }",
       "- send_email: { subject:string, body:string }",
       "- add_tag: { tag:string }",
       "- send_webhook: { url:string, method:'POST'|'GET' }",
@@ -209,10 +174,6 @@ function normalizeStep(
         unit,
       };
     }
-    case "send_whatsapp":
-    case "send_instagram":
-    case "send_messenger":
-      return { kind, message: str(step.message) };
     case "send_email":
       return {
         kind,

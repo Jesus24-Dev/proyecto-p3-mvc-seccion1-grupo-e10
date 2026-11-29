@@ -6,7 +6,6 @@ import {
   Package,
   Pencil,
   Plus,
-  Search,
   Share2,
   Trash2,
   X,
@@ -14,6 +13,7 @@ import {
 import { agenciesApi, contactsApi, ordersApi, usersApi } from "@/api";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { TableFilters } from "@/components/shared/TableFilters";
 import { ShareOrderDialog } from "@/components/orders/ShareOrderDialog";
 import { OrderStatusPill } from "@/components/shared/pills";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -56,10 +56,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useMutationHandler, usePageData } from "@/hooks/usePageData";
+import { useTableFilters, type TableFiltersConfig } from "@/hooks/useTableFilters";
 import { ariaSort, SortButton, useSortable } from "@/hooks/useSortable";
 import { useActiveAgency } from "@/context/AgencyContext";
 import {
   selectableOrderStatuses,
+  ORDER_STATUSES,
   formatAmount,
   formatDate,
   orderStatusLabel,
@@ -140,7 +142,6 @@ export function OrdersPage() {
     [allOrders, activeAgencyId],
   );
 
-  const [search, setSearch] = useState("");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -164,28 +165,47 @@ export function OrdersPage() {
     [agencies],
   );
 
-  const filteredOrders = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    if (!query) {
-      return orders;
-    }
-
-    return orders.filter((order) => {
-      const client = userById.get(order.user_id);
-      const origin = agencyById.get(order.origin_agency_id);
-      const destination = agencyById.get(order.destination_agency_id);
-
-      return (
-        order.description.toLowerCase().includes(query) ||
-        orderStatusLabel(order.status).toLowerCase().includes(query) ||
-        client?.email.toLowerCase().includes(query) ||
-        recipientLabel(order).toLowerCase().includes(query) ||
-        origin?.name.toLowerCase().includes(query) ||
-        destination?.name.toLowerCase().includes(query)
-      );
-    });
-  }, [orders, search, userById, agencyById]);
+  const filterConfig = useMemo<TableFiltersConfig<Order>>(
+    () => ({
+      searchPlaceholder: "Buscar por cliente, agencia o estado",
+      getSearchText: (order) =>
+        [
+          order.description,
+          orderStatusLabel(order.status),
+          userById.get(order.user_id)?.email,
+          recipientLabel(order),
+          agencyById.get(order.origin_agency_id)?.name,
+          agencyById.get(order.destination_agency_id)?.name,
+        ].join(" "),
+      date: { label: "Recepción", getDate: (order) => order.date_received },
+      facets: [
+        {
+          key: "estado",
+          label: "Estado",
+          getValues: (order) => order.status,
+          options: ORDER_STATUSES.map((status) => ({
+            value: status,
+            label: orderStatusLabel(status),
+          })),
+        },
+        {
+          key: "origen",
+          label: "Agencia origen",
+          getValues: (order) => order.origin_agency_id,
+          labelOf: (id) => agencyById.get(id)?.name ?? "—",
+        },
+        {
+          key: "destino",
+          label: "Agencia destino",
+          getValues: (order) => order.destination_agency_id,
+          labelOf: (id) => agencyById.get(id)?.name ?? "—",
+        },
+      ],
+    }),
+    [userById, agencyById],
+  );
+  const filters = useTableFilters(orders, filterConfig);
+  const filteredOrders = filters.filtered;
 
   const {
     sorted: sortedOrders,
@@ -372,20 +392,7 @@ export function OrdersPage() {
         </Alert>
       )}
 
-      <div className="mb-4 relative max-w-xs">
-        <Search
-          className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Buscar por cliente, agencia o estado"
-          aria-label="Buscar envíos"
-          className="pl-9"
-        />
-      </div>
+      <TableFilters filters={filters} label="envíos" />
 
       <Card className="py-0">
         <CardContent className="px-0">
@@ -398,17 +405,17 @@ export function OrdersPage() {
           ) : filteredOrders.length === 0 ? (
             <EmptyState
               icon={Package}
-              illustration={search ? "search" : "route"}
-              title={search ? "Sin resultados" : "Aún no hay envíos"}
+              illustration={filters.isFiltering ? "search" : "route"}
+              title={filters.isFiltering ? "Sin resultados" : "Aún no hay envíos"}
               hint={
-                search
-                  ? "Ningún envío coincide con la búsqueda."
+                filters.isFiltering
+                  ? "Ningún envío coincide con los filtros."
                   : canCreate
                     ? "Registra la primera encomienda para empezar a mover la red."
                     : "Para registrar envíos necesitas al menos un usuario, una agencia y un contacto."
               }
               action={
-                search || !canCreate ? undefined : (
+                filters.isFiltering || !canCreate ? undefined : (
                   <Button variant="outline" onClick={openCreate}>
                     <Plus data-icon="inline-start" aria-hidden="true" />
                     Registrar envío

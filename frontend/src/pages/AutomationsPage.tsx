@@ -61,7 +61,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { useMutationHandler, usePageData } from "@/hooks/usePageData";
-import { STEP_META, type StepData } from "@/lib/automationSteps";
+import {
+  STEP_META,
+  TRIGGER_OPTIONS,
+  type StepData,
+} from "@/lib/automationSteps";
+import { TableFilters } from "@/components/shared/TableFilters";
+import { useTableFilters, type TableFiltersConfig } from "@/hooks/useTableFilters";
 import { cn } from "@/lib/utils";
 import type { Automation } from "@/types";
 
@@ -92,6 +98,13 @@ function saveCustomFolders(folders: string[]): void {
 
 function folderOf(automation: Automation): string {
   return (automation.folder ?? "").trim();
+}
+
+function triggerOf(automation: Automation): string {
+  const node = automation.definition.nodes.find(
+    (item) => (item.data as StepData | undefined)?.kind === "trigger",
+  );
+  return (node?.data as StepData | undefined)?.trigger ?? "";
 }
 
 function stepSummary(automation: Automation): string {
@@ -125,15 +138,56 @@ export function AutomationsPage() {
   const [folderDialogOpen, setFolderDialogOpen] = useState(false);
   const [folderDraft, setFolderDraft] = useState("");
 
+  const allAutomations = useMemo(() => automations ?? [], [automations]);
+  const filterConfig = useMemo<TableFiltersConfig<Automation>>(
+    () => ({
+      searchPlaceholder: "Buscar automatización",
+      getSearchText: (automation) =>
+        [automation.name, automation.description, stepSummary(automation)].join(
+          " ",
+        ),
+      facets: [
+        {
+          key: "carpeta",
+          label: "Carpeta",
+          getValues: (automation) => folderOf(automation) || "none",
+          labelOf: (value) => (value === "none" ? "Sin carpeta" : value),
+        },
+        {
+          key: "estado",
+          label: "Estado",
+          getValues: (automation) => (automation.is_active ? "activa" : "pausada"),
+          options: [
+            { value: "activa", label: "Activa" },
+            { value: "pausada", label: "Pausada" },
+          ],
+        },
+        {
+          key: "disparador",
+          label: "Disparador",
+          getValues: (automation) => triggerOf(automation) || "none",
+          labelOf: (value) =>
+            TRIGGER_OPTIONS.find((option) => option.value === value)?.label ??
+            "Sin disparador",
+        },
+      ],
+    }),
+    [],
+  );
+  const filters = useTableFilters(allAutomations, filterConfig);
+
   const folderGroups = useMemo(() => {
     const groups = new Map<string, Automation[]>();
 
     // Siembra las carpetas creadas por el usuario (aunque estén vacías).
-    for (const folder of customFolders) {
-      groups.set(folder, []);
+    // Con filtros activos solo se muestran carpetas con resultados.
+    if (!filters.isFiltering) {
+      for (const folder of customFolders) {
+        groups.set(folder, []);
+      }
     }
 
-    for (const automation of automations ?? []) {
+    for (const automation of filters.filtered) {
       const key = folderOf(automation);
       const bucket = groups.get(key);
       if (bucket) {
@@ -152,7 +206,7 @@ export function AutomationsPage() {
       }
       return first.localeCompare(second, "es");
     });
-  }, [automations, customFolders]);
+  }, [filters.filtered, filters.isFiltering, customFolders]);
 
   function createFolder(event: FormEvent) {
     event.preventDefault();
@@ -180,8 +234,13 @@ export function AutomationsPage() {
 
   // Nombres de carpetas disponibles para el menú "Mover a carpeta".
   const folderNames = useMemo(
-    () => folderGroups.map(([name]) => name).filter((name) => name.length > 0),
-    [folderGroups],
+    () =>
+      [
+        ...new Set([...customFolders, ...allAutomations.map(folderOf)]),
+      ]
+        .filter((name) => name.length > 0)
+        .sort((a, b) => a.localeCompare(b, "es")),
+    [customFolders, allAutomations],
   );
 
   async function handleToggleActive(automation: Automation) {
@@ -328,6 +387,20 @@ export function AutomationsPage() {
           </CardContent>
         </Card>
       ) : (
+        <>
+        <TableFilters filters={filters} label="automatizaciones" />
+        {filters.filtered.length === 0 && filters.isFiltering ? (
+          <Card>
+            <CardContent>
+              <EmptyState
+                icon={Workflow}
+                illustration="search"
+                title="Sin resultados"
+                hint="Ninguna automatización coincide con los filtros."
+              />
+            </CardContent>
+          </Card>
+        ) : (
         <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
           <div className="grid gap-6">
             {folderGroups.map(([folderName, group]) => (
@@ -372,6 +445,8 @@ export function AutomationsPage() {
             ))}
           </div>
         </DndContext>
+        )}
+        </>
       )}
 
       <AlertDialog

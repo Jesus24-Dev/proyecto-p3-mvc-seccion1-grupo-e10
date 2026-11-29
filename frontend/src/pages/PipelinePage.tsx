@@ -789,7 +789,7 @@ function PackageDetailDialog({
                     variant="outline"
                     className="justify-start"
                     render={
-                      <Link to={`/admin/conversations?contact=${contact.id}`} />
+                      <Link to={`/admin/conversations?f_contacto=${contact.id}`} />
                     }
                   >
                     <MessageCircle data-icon="inline-start" aria-hidden="true" />

@@ -10,7 +10,6 @@ import {
   Pencil,
   Route,
   Plus,
-  Search,
   Trash2,
 } from "lucide-react";
 import {
@@ -20,9 +19,12 @@ import {
   packagesApi,
   uploadsApi,
   usersApi,
+  pipelineStagesApi,
+  agenciesApi,
 } from "@/api";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { TableFilters } from "@/components/shared/TableFilters";
 import { PackageStatusPill } from "@/components/shared/pills";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -64,6 +66,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useMutationHandler, usePageData } from "@/hooks/usePageData";
+import { useTableFilters, type TableFiltersConfig } from "@/hooks/useTableFilters";
 import { ariaSort, SortButton, useSortable } from "@/hooks/useSortable";
 import { useActiveAgency } from "@/context/AgencyContext";
 import { PACKAGE_STATUSES, packageStatusLabel } from "@/lib/format";
@@ -217,9 +220,18 @@ export function PackagesPage() {
       contactsApi.list(),
       ordersApi.list(),
       usersApi.list(),
+      pipelineStagesApi.list(),
+      agenciesApi.list(),
     ]),
   );
-  const [allPackages, contacts, orders, users] = data ?? [[], [], [], []];
+  const [allPackages, contacts, orders, users, stages, agencies] = data ?? [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+  ];
   const runMutation = useMutationHandler();
   const { activeAgencyId } = useActiveAgency();
 
@@ -245,7 +257,6 @@ export function PackagesPage() {
     );
   }, [allPackages, orders, activeAgencyId]);
 
-  const [search, setSearch] = useState("");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingPackage, setEditingPackage] = useState<Package | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -335,26 +346,70 @@ export function PackagesPage() {
     [contactById],
   );
 
-  const filteredPackages = useMemo(() => {
-    const query = search.trim().toLowerCase();
+  const agencyById = useMemo(
+    () => new Map(agencies.map((agency) => [agency.id, agency])),
+    [agencies],
+  );
 
-    if (!query) {
-      return packages;
-    }
-
-    return packages.filter((item) => {
-      const contact = contactById.get(item.contact_id);
-
-      return (
-        item.tracking_code.toLowerCase().includes(query) ||
-        item.description.toLowerCase().includes(query) ||
-        packageStatusLabel(item.status).toLowerCase().includes(query) ||
-        `${contact?.first_name ?? ""} ${contact?.last_name ?? ""}`
-          .toLowerCase()
-          .includes(query)
-      );
-    });
-  }, [packages, search, contactById]);
+  const filterConfig = useMemo<TableFiltersConfig<Package>>(
+    () => ({
+      searchPlaceholder: "Buscar por código, contacto o estado",
+      getSearchText: (item) =>
+        [
+          item.tracking_code,
+          item.description,
+          packageStatusLabel(item.status),
+          contactLabel(item.contact_id),
+        ].join(" "),
+      date: { label: "Registro", getDate: (item) => item.created_at },
+      facets: [
+        {
+          key: "estado",
+          label: "Estado",
+          getValues: (item) => item.status,
+          options: PACKAGE_STATUSES.map((status) => ({
+            value: status,
+            label: packageStatusLabel(status),
+          })),
+        },
+        {
+          key: "etapa",
+          label: "Etapa",
+          getValues: (item) => item.stage_id ?? "none",
+          options: [
+            ...[...stages]
+              .sort((a, b) => a.position - b.position)
+              .map((stage) => ({ value: stage.id, label: stage.name })),
+            { value: "none", label: "Sin etapa" },
+          ],
+        },
+        {
+          key: "agencia",
+          label: "Agencia",
+          getValues: (item) => {
+            const order = item.order_id ? orderById.get(item.order_id) : null;
+            return order
+              ? [order.origin_agency_id, order.destination_agency_id]
+              : "none";
+          },
+          labelOf: (id) =>
+            id === "none" ? "Sin envío" : (agencyById.get(id)?.name ?? "—"),
+        },
+        {
+          key: "fotos",
+          label: "Fotos",
+          getValues: (item) => (item.image_urls.length > 0 ? "con" : "sin"),
+          options: [
+            { value: "con", label: "Con fotos" },
+            { value: "sin", label: "Sin fotos" },
+          ],
+        },
+      ],
+    }),
+    [contactLabel, stages, orderById, agencyById],
+  );
+  const filters = useTableFilters(packages, filterConfig);
+  const filteredPackages = filters.filtered;
 
   const {
     sorted: sortedPackages,
@@ -515,20 +570,7 @@ export function PackagesPage() {
         </Alert>
       )}
 
-      <div className="mb-4 relative max-w-xs">
-        <Search
-          className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Buscar por código, contacto o estado"
-          aria-label="Buscar paquetes"
-          className="pl-9"
-        />
-      </div>
+      <TableFilters filters={filters} label="paquetes" />
 
       <Card className="py-0">
         <CardContent className="px-0">
@@ -541,17 +583,17 @@ export function PackagesPage() {
           ) : filteredPackages.length === 0 ? (
             <EmptyState
               icon={Boxes}
-              illustration={search ? "search" : "box"}
-              title={search ? "Sin resultados" : "Aún no hay paquetes"}
+              illustration={filters.isFiltering ? "search" : "box"}
+              title={filters.isFiltering ? "Sin resultados" : "Aún no hay paquetes"}
               hint={
-                search
-                  ? "Ningún paquete coincide con la búsqueda."
+                filters.isFiltering
+                  ? "Ningún paquete coincide con los filtros."
                   : canCreate
                     ? "Registra el primer paquete para generar su código de rastreo."
                     : "Para registrar paquetes necesitas al menos un contacto."
               }
               action={
-                search || !canCreate ? undefined : (
+                filters.isFiltering || !canCreate ? undefined : (
                   <Button variant="outline" onClick={openCreate}>
                     <Plus data-icon="inline-start" aria-hidden="true" />
                     Registrar paquete

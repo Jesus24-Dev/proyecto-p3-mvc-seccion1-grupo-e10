@@ -10,7 +10,6 @@ import {
   Pencil,
   Plus,
   Save,
-  Search,
   Tag,
   Trash2,
   Undo2,
@@ -34,6 +33,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { TableFilters } from "@/components/shared/TableFilters";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -74,6 +74,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useMutationHandler, usePageData } from "@/hooks/usePageData";
+import { useTableFilters, type TableFiltersConfig } from "@/hooks/useTableFilters";
 import { ariaSort, SortButton, useSortable } from "@/hooks/useSortable";
 import { formatDate, toDateInputValue } from "@/lib/format";
 import { nodeChipClass } from "@/lib/automationSteps";
@@ -174,8 +175,7 @@ export function ContactsPage() {
   // contactos definitivamente (con sus paquetes y pagos).
   const canManageTrash = isSuperAdmin(session?.user.role);
 
-  // Filtro rápido por etiqueta ("all" = todas) y color por etiqueta.
-  const [tagFilter, setTagFilter] = useState("all");
+  // Color por etiqueta.
   const tagColorByName = useMemo(
     () => new Map(tagCatalog.map((tag) => [tag.name, tag.color])),
     [tagCatalog],
@@ -237,7 +237,6 @@ export function ContactsPage() {
     }
   }
 
-  const [search, setSearch] = useState("");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingContact, setEditingContact] = useState<UserInformation | null>(
     null,
@@ -281,42 +280,55 @@ export function ContactsPage() {
     [users],
   );
 
-  const filteredContacts = useMemo(() => {
-    // 1) Filtra por lista inteligente y por etiqueta rápida.
-    const base = contacts.filter((contact) => {
-      const contactTags = tagsByContact[contact.id] ?? contact.tags;
-      if (
-        activeList &&
-        !contactMatches(
-          activeList.conditions,
-          userById.get(contact.user_id)?.email ?? "",
-          contact,
-          contactTags,
-        )
-      ) {
-        return false;
-      }
-      if (tagFilter !== "all" && !contactTags.includes(tagFilter)) {
-        return false;
-      }
-      return true;
-    });
+  // Lista inteligente activa: acota las filas antes de la barra de filtros.
+  const segmentContacts = useMemo(
+    () =>
+      activeList
+        ? contacts.filter((contact) =>
+            contactMatches(
+              activeList.conditions,
+              userById.get(contact.user_id)?.email ?? "",
+              contact,
+              tagsByContact[contact.id] ?? contact.tags,
+            ),
+          )
+        : contacts,
+    [contacts, activeList, userById, tagsByContact],
+  );
 
-    // 2) Filtra por la búsqueda de texto.
-    const query = search.trim().toLowerCase();
-    if (!query) {
-      return base;
-    }
-    return base.filter((contact) => {
-      const owner = userById.get(contact.user_id);
-      return (
-        contact.first_name.toLowerCase().includes(query) ||
-        contact.last_name.toLowerCase().includes(query) ||
-        contact.address.toLowerCase().includes(query) ||
-        owner?.email.toLowerCase().includes(query)
-      );
-    });
-  }, [contacts, search, userById, activeList, tagsByContact]);
+  const filterConfig = useMemo<TableFiltersConfig<UserInformation>>(
+    () => ({
+      searchPlaceholder: "Buscar por nombre, dirección o correo",
+      getSearchText: (contact) =>
+        [
+          contact.first_name,
+          contact.last_name,
+          contact.address,
+          userById.get(contact.user_id)?.email,
+        ].join(" "),
+      date: { label: "Cliente desde", getDate: (contact) => contact.created_at },
+      facets: [
+        {
+          key: "agencia",
+          label: "Agencia",
+          getValues: (contact) => contact.agency_id ?? "none",
+          options: [
+            ...agencies.map((agency) => ({ value: agency.id, label: agency.name })),
+            { value: "none", label: "Sin agencia" },
+          ],
+        },
+        {
+          key: "etiqueta",
+          label: "Etiquetas",
+          getValues: (contact) => tagsByContact[contact.id] ?? contact.tags,
+          options: tagNames.map((name) => ({ value: name, label: `#${name}` })),
+        },
+      ],
+    }),
+    [userById, agencies, tagNames, tagsByContact],
+  );
+  const filters = useTableFilters(segmentContacts, filterConfig);
+  const filteredContacts = filters.filtered;
 
   const {
     sorted: sortedContacts,
@@ -595,26 +607,6 @@ export function ContactsPage() {
             ))}
           </SelectContent>
         </Select>
-        <Select
-          items={[
-            { value: "all", label: "Todas las etiquetas" },
-            ...tagNames.map((name) => ({ value: name, label: `#${name}` })),
-          ]}
-          value={tagFilter}
-          onValueChange={(value) => setTagFilter(value as string)}
-        >
-          <SelectTrigger className="h-9 w-48" aria-label="Filtrar por etiqueta">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todas las etiquetas</SelectItem>
-            {tagNames.map((name) => (
-              <SelectItem key={name} value={name}>
-                #{name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
         {activeList && (
           <>
             <span className="text-xs text-muted-foreground tabular-nums">
@@ -642,20 +634,7 @@ export function ContactsPage() {
         </Button>
       </div>
 
-      <div className="mb-4 relative max-w-xs">
-        <Search
-          className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Buscar por nombre, dirección o correo"
-          aria-label="Buscar contactos"
-          className="pl-9"
-        />
-      </div>
+      <TableFilters filters={filters} label="contactos" />
 
       <Card className="py-0">
         <CardContent className="px-0">
@@ -668,15 +647,15 @@ export function ContactsPage() {
           ) : filteredContacts.length === 0 ? (
             <EmptyState
               icon={BookUser}
-              illustration={search ? "search" : "people"}
-              title={search ? "Sin resultados" : "Aún no hay contactos"}
+              illustration={filters.isFiltering ? "search" : "people"}
+              title={filters.isFiltering ? "Sin resultados" : "Aún no hay contactos"}
               hint={
-                search
-                  ? "Ningún contacto coincide con la búsqueda."
+                filters.isFiltering
+                  ? "Ningún contacto coincide con los filtros."
                   : "Registra la ficha personal de un contacto para completar su perfil."
               }
               action={
-                search ? undefined : (
+                filters.isFiltering ? undefined : (
                   <Button variant="outline" onClick={openCreate}>
                     <Plus data-icon="inline-start" aria-hidden="true" />
                     Registrar contacto
@@ -884,7 +863,7 @@ export function ContactsPage() {
                             title="Conversaciones"
                             render={
                               <Link
-                                to={`/admin/conversations?contact=${contact.id}`}
+                                to={`/admin/conversations?f_contacto=${contact.id}`}
                               />
                             }
                           >

@@ -1,21 +1,14 @@
-import { useMemo, useState } from "react";
-import { Download, ScrollText, Search } from "lucide-react";
+import { useMemo } from "react";
+import { Download, ScrollText } from "lucide-react";
 import { toast } from "sonner";
 import { agenciesApi, auditApi } from "@/api";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { TableFilters } from "@/components/shared/TableFilters";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { downloadCsv } from "@/lib/csv";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -27,8 +20,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { usePageData } from "@/hooks/usePageData";
+import { useTableFilters, type TableFiltersConfig } from "@/hooks/useTableFilters";
 import { ariaSort, SortButton, useSortable } from "@/hooks/useSortable";
-import { cn } from "@/lib/utils";
+import type { AuditLog } from "@/types";
 
 // Etiqueta y tono legibles para cada acción registrada.
 const ACTION_META: Record<string, { label: string; className: string }> = {
@@ -43,13 +37,12 @@ const ACTION_META: Record<string, { label: string; className: string }> = {
   "payment.reject": { label: "Rechazó pago", className: "bg-destructive/10 text-destructive" },
 };
 
-const ENTITY_FILTERS = [
-  { value: "ALL", label: "Todo" },
-  { value: "user", label: "Usuarios" },
-  { value: "client", label: "Clientes" },
-  { value: "package", label: "Paquetes" },
-  { value: "payment", label: "Pagos" },
-];
+const ENTITY_LABELS: Record<string, string> = {
+  user: "Usuarios",
+  client: "Clientes",
+  package: "Paquetes",
+  payment: "Pagos",
+};
 
 function actionMeta(action: string) {
   return (
@@ -76,28 +69,41 @@ export function AuditPage() {
     Promise.all([auditApi.list(), agenciesApi.list()]),
   );
   const [logs, agencies] = data ?? [[], []];
-  const [search, setSearch] = useState("");
-  const [entityFilter, setEntityFilter] = useState("ALL");
-  // Filtro por subcuenta: "ALL" = todas; si no, solo acciones de esa agencia.
-  const [agencyFilter, setAgencyFilter] = useState("ALL");
 
-  const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return (logs ?? []).filter((log) => {
-      if (entityFilter !== "ALL" && log.entity !== entityFilter) {
-        return false;
-      }
-      if (agencyFilter !== "ALL" && log.agency_id !== agencyFilter) {
-        return false;
-      }
-      if (!query) return true;
-      return (
-        log.user_email.toLowerCase().includes(query) ||
-        log.detail.toLowerCase().includes(query) ||
-        actionMeta(log.action).label.toLowerCase().includes(query)
-      );
-    });
-  }, [logs, search, entityFilter, agencyFilter]);
+  const filterConfig = useMemo<TableFiltersConfig<AuditLog>>(
+    () => ({
+      searchPlaceholder: "Buscar por usuario, acción o detalle",
+      getSearchText: (log) =>
+        [log.user_email, log.detail, actionMeta(log.action).label].join(" "),
+      date: { label: "Fecha", getDate: (log) => log.created_at },
+      facets: [
+        {
+          key: "entidad",
+          label: "Entidad",
+          getValues: (log) => log.entity,
+          labelOf: (value) => ENTITY_LABELS[value] ?? value,
+        },
+        {
+          key: "accion",
+          label: "Acción",
+          getValues: (log) => log.action,
+          labelOf: (value) => actionMeta(value).label,
+        },
+        {
+          key: "subcuenta",
+          label: "Subcuenta",
+          getValues: (log) => log.agency_id ?? "none",
+          labelOf: (id) =>
+            id === "none"
+              ? "Red (global)"
+              : (agencies.find((agency) => agency.id === id)?.name ?? "—"),
+        },
+      ],
+    }),
+    [agencies],
+  );
+  const filters = useTableFilters(logs, filterConfig);
+  const filtered = filters.filtered;
 
   const { sorted, sortKey, direction, toggle } = useSortable(filtered, {
     date: (log) => log.created_at,
@@ -147,65 +153,7 @@ export function AuditPage() {
         </Alert>
       )}
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="relative max-w-xs flex-1">
-          <Search
-            className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar por usuario, acción o detalle"
-            aria-label="Buscar en la auditoría"
-            className="pl-9"
-          />
-        </div>
-        <div className="inline-flex rounded-lg border bg-muted/40 p-0.5">
-          {ENTITY_FILTERS.map((filter) => (
-            <button
-              key={filter.value}
-              type="button"
-              aria-pressed={entityFilter === filter.value}
-              onClick={() => setEntityFilter(filter.value)}
-              className={cn(
-                "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                entityFilter === filter.value
-                  ? "bg-background text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {filter.label}
-            </button>
-          ))}
-        </div>
-        {agencies.length > 0 && (
-          <Select
-            items={[
-              { value: "ALL", label: "Todas las subcuentas" },
-              ...agencies.map((agency) => ({
-                value: agency.id,
-                label: agency.name,
-              })),
-            ]}
-            value={agencyFilter}
-            onValueChange={(value) => setAgencyFilter(value as string)}
-          >
-            <SelectTrigger aria-label="Filtrar por subcuenta" className="w-56">
-              <SelectValue placeholder="Todas las subcuentas" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Todas las subcuentas</SelectItem>
-              {agencies.map((agency) => (
-                <SelectItem key={agency.id} value={agency.id}>
-                  {agency.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-      </div>
+      <TableFilters filters={filters} label="registros de auditoría" />
 
       <Card className="py-0">
         <CardContent className="px-0">
@@ -218,10 +166,10 @@ export function AuditPage() {
           ) : filtered.length === 0 ? (
             <EmptyState
               icon={ScrollText}
-              illustration={search || entityFilter !== "ALL" || agencyFilter !== "ALL" ? "search" : "document"}
-              title={search || entityFilter !== "ALL" || agencyFilter !== "ALL" ? "Sin resultados" : "Sin registros de auditoría"}
+              illustration={filters.isFiltering ? "search" : "document"}
+              title={filters.isFiltering ? "Sin resultados" : "Sin registros de auditoría"}
               hint={
-                search || entityFilter !== "ALL" || agencyFilter !== "ALL"
+                filters.isFiltering
                   ? "Ninguna acción coincide con el filtro."
                   : "Las acciones críticas (altas, cambios de estado, validaciones) aparecerán aquí."
               }

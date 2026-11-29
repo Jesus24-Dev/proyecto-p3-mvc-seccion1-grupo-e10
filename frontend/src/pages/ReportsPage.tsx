@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   BadgeDollarSign,
   CalendarDays,
@@ -13,7 +13,21 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { contactsApi, packagesApi, paymentsApi } from "@/api";
+import {
+  agenciesApi,
+  contactsApi,
+  ordersApi,
+  packagesApi,
+  paymentsApi,
+} from "@/api";
+import { useSearchParams } from "react-router-dom";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { TableFilters } from "@/components/shared/TableFilters";
+import {
+  useTableFilters,
+  type TableFiltersConfig,
+  type TableFiltersState,
+} from "@/hooks/useTableFilters";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { PackageStatusPill } from "@/components/shared/pills";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -39,7 +53,15 @@ import {
   packageStatusLabel,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { PackageStatus, PaymentStatus } from "@/types";
+import type {
+  Package as PackageModel,
+  PackageStatus,
+  Payment,
+  PaymentKind,
+  PaymentMethod,
+  PaymentStatus,
+  UserInformation,
+} from "@/types";
 
 type ReportKey =
   | "clients"
@@ -84,6 +106,24 @@ const PAYMENT_TONE: Record<PaymentStatus, string> = {
   APPROVED: "bg-success text-success-foreground",
   REJECTED: "bg-destructive/10 text-destructive",
 };
+
+const METHOD_LABEL: Record<PaymentMethod, string> = {
+  TRANSFER: "Transferencia",
+  MOBILE_PAYMENT: "Pago móvil",
+  CASH: "Efectivo",
+};
+const KIND_LABEL: Record<PaymentKind, string> = {
+  PREPAID: "Envío pagado",
+  COLLECT: "Cobro destino",
+};
+const WEIGHT_RANGES = [
+  { value: "lt1", label: "Menos de 1 kg", test: (kg: number) => kg < 1 },
+  { value: "1-5", label: "1 – 5 kg", test: (kg: number) => kg >= 1 && kg < 5 },
+  { value: "5-20", label: "5 – 20 kg", test: (kg: number) => kg >= 5 && kg < 20 },
+  { value: "gt20", label: "20 kg o más", test: (kg: number) => kg >= 20 },
+];
+
+type MonthRow = { month: string; count: number; total: number };
 
 // Mapas inversos etiqueta → clave, para reconstruir la insignia desde el texto
 // de la celda (que ya viene localizado para las exportaciones).
@@ -209,16 +249,49 @@ function printReport(report: Report) {
 
 export function ReportsPage() {
   const { data, isLoading, error } = usePageData(() =>
-    Promise.all([contactsApi.list(), packagesApi.list(), paymentsApi.list()]),
+    Promise.all([
+      contactsApi.list(),
+      packagesApi.list(),
+      paymentsApi.list(),
+      ordersApi.list(),
+      agenciesApi.list(),
+    ]),
   );
-  const allContacts = data?.[0] ?? [];
-  const allPackages = data?.[1] ?? [];
-  const allPayments = data?.[2] ?? [];
+  const allContacts = useMemo(() => data?.[0] ?? [], [data]);
+  const allPackages = useMemo(() => data?.[1] ?? [], [data]);
+  const allPayments = useMemo(() => data?.[2] ?? [], [data]);
+  const orders = useMemo(() => data?.[3] ?? [], [data]);
+  const agencies = useMemo(() => data?.[4] ?? [], [data]);
 
-  const [active, setActive] = useState<ReportKey>("clients");
-  // Filtro por rango de fechas (YYYY-MM-DD, vacío = sin límite).
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  // Pestaña y rango de fechas del periodo (en la URL: YYYY-MM-DD, vacío = sin límite).
+  const [params, setParams] = useSearchParams();
+  const tabParam = params.get("tab");
+  const active: ReportKey = (
+    ["clients", "packages", "transactions", "deliveries", "revenue"] as const
+  ).find((key) => key === tabParam) ?? "clients";
+  const from = params.get("desde") ?? "";
+  const to = params.get("hasta") ?? "";
+  const setActive = (key: ReportKey) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("tab", key);
+        return next;
+      },
+      { replace: true },
+    );
+  const setRange = (nextFrom: string, nextTo: string) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (nextFrom) next.set("desde", nextFrom);
+        else next.delete("desde");
+        if (nextTo) next.set("hasta", nextTo);
+        else next.delete("hasta");
+        return next;
+      },
+      { replace: true },
+    );
 
   const inRange = useMemo(() => {
     const fromTs = from ? new Date(`${from}T00:00:00`).getTime() : null;
@@ -252,23 +325,183 @@ export function ReportsPage() {
     return (id: string) => map.get(id) ?? "—";
   }, [allContacts]);
 
-  const reports = useMemo<Record<ReportKey, Report>>(() => {
-    const delivered = packages.filter((p) => p.status === "DELIVERED");
-    const approved = payments.filter((p) => p.status === "APPROVED");
-    const approvedTotal = approved.reduce((sum, p) => sum + p.amount, 0);
+  const agencyName = useMemo(() => {
+    const map = new Map(agencies.map((a) => [a.id, a.name]));
+    return (id: string) => map.get(id) ?? "—";
+  }, [agencies]);
+  const orderById = useMemo(
+    () => new Map(orders.map((order) => [order.id, order])),
+    [orders],
+  );
+  // Agencias (origen y destino) por paquete, vía su envío.
+  const packageAgencies = useMemo(
+    () => (pkg: PackageModel): string[] => {
+      const order = pkg.order_id ? orderById.get(pkg.order_id) : null;
+      return order
+        ? [order.origin_agency_id, order.destination_agency_id]
+        : ["none"];
+    },
+    [orderById],
+  );
+  const agencyLabel = (id: string) =>
+    id === "none" ? "Sin envío" : agencyName(id);
 
-    // Ingresos por mes (pagos aprobados).
-    const byMonth = new Map<string, { count: number; total: number }>();
-    for (const p of approved) {
-      const key = p.paid_at.slice(0, 7);
-      const entry = byMonth.get(key) ?? { count: 0, total: 0 };
+  const clientsConfig = useMemo<TableFiltersConfig<UserInformation>>(
+    () => ({
+      prefix: "c",
+      searchPlaceholder: "Buscar cliente",
+      getSearchText: (c) =>
+        `${c.first_name} ${c.last_name} ${c.document_id} ${c.phone} ${c.address}`,
+      facets: [
+        {
+          key: "agencia",
+          label: "Agencia",
+          getValues: (c) => c.agency_id ?? "none",
+          labelOf: (id) => (id === "none" ? "Sin agencia" : agencyName(id)),
+        },
+      ],
+    }),
+    [agencyName],
+  );
+  const packagesConfig = useMemo<TableFiltersConfig<PackageModel>>(
+    () => ({
+      prefix: "p",
+      searchPlaceholder: "Buscar paquete",
+      getSearchText: (p) => `${p.tracking_code} ${p.description}`,
+      facets: [
+        {
+          key: "estado",
+          label: "Estado",
+          getValues: (p) => p.status,
+          options: PACKAGE_STATUSES.map((value) => ({
+            value,
+            label: packageStatusLabel(value),
+          })),
+        },
+        {
+          key: "agencia",
+          label: "Agencia",
+          getValues: packageAgencies,
+          labelOf: agencyLabel,
+        },
+        {
+          key: "peso",
+          label: "Peso",
+          getValues: (p) =>
+            WEIGHT_RANGES.find((range) => range.test(p.weight_kg))?.value,
+          options: WEIGHT_RANGES.map(({ value, label }) => ({ value, label })),
+        },
+      ],
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [packageAgencies, agencyName],
+  );
+  const paymentsConfig = useMemo<TableFiltersConfig<Payment>>(
+    () => ({
+      prefix: "t",
+      searchPlaceholder: "Buscar pago",
+      getSearchText: (p) =>
+        `${p.reference} ${p.bank} ${p.contact?.first_name ?? ""} ${p.contact?.last_name ?? ""}`,
+      facets: [
+        {
+          key: "estado",
+          label: "Estado",
+          getValues: (p) => p.status,
+          options: (Object.keys(PAYMENT_LABEL) as PaymentStatus[]).map(
+            (value) => ({ value, label: PAYMENT_LABEL[value] }),
+          ),
+        },
+        {
+          key: "metodo",
+          label: "Método",
+          getValues: (p) => p.method,
+          options: (Object.keys(METHOD_LABEL) as PaymentMethod[]).map(
+            (value) => ({ value, label: METHOD_LABEL[value] }),
+          ),
+        },
+        {
+          key: "tipo",
+          label: "Tipo",
+          getValues: (p) => p.kind,
+          options: (Object.keys(KIND_LABEL) as PaymentKind[]).map((value) => ({
+            value,
+            label: KIND_LABEL[value],
+          })),
+        },
+      ],
+    }),
+    [],
+  );
+  const deliveredPackages = useMemo(
+    () => packages.filter((p) => p.status === "DELIVERED"),
+    [packages],
+  );
+  const deliveriesConfig = useMemo<TableFiltersConfig<PackageModel>>(
+    () => ({
+      prefix: "e",
+      searchPlaceholder: "Buscar entrega",
+      getSearchText: (p) =>
+        `${p.tracking_code} ${p.description} ${contactName(p.contact_id)}`,
+      facets: [
+        {
+          key: "agencia",
+          label: "Agencia",
+          getValues: packageAgencies,
+          labelOf: agencyLabel,
+        },
+      ],
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [packageAgencies, agencyName, contactName],
+  );
+  const monthRows = useMemo<MonthRow[]>(() => {
+    const byMonth = new Map<string, MonthRow>();
+    for (const p of payments.filter((item) => item.status === "APPROVED")) {
+      const month = p.paid_at.slice(0, 7);
+      const entry = byMonth.get(month) ?? { month, count: 0, total: 0 };
       entry.count += 1;
       entry.total += p.amount;
-      byMonth.set(key, entry);
+      byMonth.set(month, entry);
     }
-    const months = [...byMonth.entries()].sort((a, b) =>
-      a[0] < b[0] ? 1 : -1,
-    );
+    return [...byMonth.values()].sort((a, b) => (a.month < b.month ? 1 : -1));
+  }, [payments]);
+  const revenueConfig = useMemo<TableFiltersConfig<MonthRow>>(
+    () => ({
+      prefix: "i",
+      facets: [
+        {
+          key: "mes",
+          label: "Mes",
+          getValues: (row) => row.month,
+        },
+      ],
+    }),
+    [],
+  );
+
+  const clientsF = useTableFilters(contacts, clientsConfig);
+  const packagesF = useTableFilters(packages, packagesConfig);
+  const paymentsF = useTableFilters(payments, paymentsConfig);
+  const deliveriesF = useTableFilters(deliveredPackages, deliveriesConfig);
+  const revenueF = useTableFilters(monthRows, revenueConfig);
+  const activeFilters = {
+    clients: clientsF,
+    packages: packagesF,
+    transactions: paymentsF,
+    deliveries: deliveriesF,
+    revenue: revenueF,
+  }[active] as unknown as TableFiltersState<unknown>;
+
+  const reports = useMemo<Record<ReportKey, Report>>(() => {
+    const contactsF = clientsF.filtered;
+    const pkgs = packagesF.filtered;
+    const pays = paymentsF.filtered;
+    const delivered = deliveriesF.filtered;
+    const approved = pays.filter((p) => p.status === "APPROVED");
+    const approvedTotal = approved.reduce((sum, p) => sum + p.amount, 0);
+    const months = revenueF.filtered;
+    const monthApproved = monthRows.reduce((sum, row) => sum + row.count, 0);
+    const monthTotal = months.reduce((sum, row) => sum + row.total, 0);
 
     return {
       clients: {
@@ -282,14 +515,14 @@ export function ReportsPage() {
           { label: "Dirección" },
           { label: "Cliente desde" },
         ],
-        rows: contacts.map((c) => [
+        rows: contactsF.map((c) => [
           `${c.first_name} ${c.last_name}`,
           c.document_id || "—",
           c.phone || "—",
           c.address,
           formatDate(c.created_at),
         ]),
-        summary: `${contacts.length} clientes registrados.`,
+        summary: `${contactsF.length} clientes registrados.`,
       },
       packages: {
         key: "packages",
@@ -302,18 +535,18 @@ export function ReportsPage() {
           { label: "Estado", kind: "package-status" },
           { label: "Fecha" },
         ],
-        rows: packages.map((p) => [
+        rows: pkgs.map((p) => [
           p.tracking_code,
           p.description,
           String(p.weight_kg),
           packageStatusLabel(p.status),
           formatDate(p.created_at),
         ]),
-        summary: `${packages.length} paquetes · ${delivered.length} entregados.`,
+        summary: `${pkgs.length} paquetes · ${pkgs.filter((p) => p.status === "DELIVERED").length} entregados.`,
       },
       transactions: {
         key: "transactions",
-        label: "Transacciones",
+        label: "Pagos",
         icon: Receipt,
         columns: [
           { label: "Referencia", kind: "mono" },
@@ -323,7 +556,7 @@ export function ReportsPage() {
           { label: "Estado", kind: "payment-status" },
           { label: "Fecha" },
         ],
-        rows: payments.map((p) => [
+        rows: pays.map((p) => [
           p.reference,
           p.contact ? `${p.contact.first_name} ${p.contact.last_name}` : "—",
           p.bank,
@@ -331,7 +564,7 @@ export function ReportsPage() {
           PAYMENT_LABEL[p.status],
           formatDate(p.paid_at),
         ]),
-        summary: `${payments.length} transacciones · ${approved.length} aprobadas (${formatAmount(approvedTotal)}).`,
+        summary: `${pays.length} pagos · ${approved.length} aprobados (${formatAmount(approvedTotal)}).`,
       },
       deliveries: {
         key: "deliveries",
@@ -360,15 +593,15 @@ export function ReportsPage() {
           { label: "Pagos aprobados", kind: "count" },
           { label: "Ingresos", kind: "amount" },
         ],
-        rows: months.map(([month, v]) => [
-          month,
+        rows: months.map((v) => [
+          v.month,
           String(v.count),
           formatAmount(v.total),
         ]),
-        summary: `Ingresos validados: ${formatAmount(approvedTotal)} en ${approved.length} pagos.`,
+        summary: `Ingresos validados: ${formatAmount(monthTotal)} en ${months.reduce((sum, row) => sum + row.count, 0)} de ${monthApproved} pagos aprobados.`,
       },
     };
-  }, [contacts, packages, payments, contactName]);
+  }, [clientsF, packagesF, paymentsF, deliveriesF, revenueF, monthRows, contactName]);
 
   const report = reports[active];
 
@@ -440,21 +673,21 @@ export function ReportsPage() {
         </Alert>
       )}
 
-      {/* Filtro por rango de fechas */}
+      {/* Periodo del reporte: acota los indicadores y todas las pestañas */}
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <CalendarDays
           className="size-4 text-muted-foreground"
           aria-hidden="true"
         />
         <Label htmlFor="rep-from" className="text-xs text-muted-foreground">
-          Desde
+          Periodo desde
         </Label>
         <Input
           id="rep-from"
           type="date"
           value={from}
           max={to || undefined}
-          onChange={(event) => setFrom(event.target.value)}
+          onChange={(event) => setRange(event.target.value, to)}
           className="h-9 w-40"
         />
         <Label htmlFor="rep-to" className="text-xs text-muted-foreground">
@@ -465,17 +698,14 @@ export function ReportsPage() {
           type="date"
           value={to}
           min={from || undefined}
-          onChange={(event) => setTo(event.target.value)}
+          onChange={(event) => setRange(from, event.target.value)}
           className="h-9 w-40"
         />
         {(from || to) && (
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => {
-              setFrom("");
-              setTo("");
-            }}
+            onClick={() => setRange("", "")}
           >
             <X data-icon="inline-start" aria-hidden="true" />
             Limpiar
@@ -519,6 +749,8 @@ export function ReportsPage() {
         })}
       </div>
 
+      <TableFilters filters={activeFilters} label={report.label.toLowerCase()} />
+
       <Card className="overflow-hidden py-0">
         <CardContent className="px-0">
           {/* Banda de cabecera del reporte activo */}
@@ -545,15 +777,16 @@ export function ReportsPage() {
               <Skeleton className="h-5 w-4/5" />
             </div>
           ) : report.rows.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
-              <ActiveIcon
-                className="size-8 text-muted-foreground/50"
-                aria-hidden="true"
-              />
-              <p className="text-sm text-muted-foreground">
-                Sin datos para este reporte.
-              </p>
-            </div>
+            <EmptyState
+              icon={ActiveIcon}
+              illustration={activeFilters.isFiltering ? "search" : undefined}
+              title={activeFilters.isFiltering ? "Sin resultados" : "Sin datos"}
+              hint={
+                activeFilters.isFiltering
+                  ? "Ninguna fila coincide con los filtros."
+                  : "Sin datos para este reporte."
+              }
+            />
           ) : (
             <div className="overflow-x-auto">
               <Table>

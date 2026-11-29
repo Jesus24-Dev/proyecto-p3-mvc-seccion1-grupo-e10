@@ -4,7 +4,6 @@ import {
   Banknote,
   CircleSlash,
   Plus,
-  Search,
   Trash2,
 } from "lucide-react";
 import {
@@ -17,6 +16,7 @@ import {
 } from "@/api";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { TableFilters } from "@/components/shared/TableFilters";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -58,6 +58,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useMutationHandler, usePageData } from "@/hooks/usePageData";
+import { useTableFilters, type TableFiltersConfig } from "@/hooks/useTableFilters";
 import { ariaSort, SortButton, useSortable } from "@/hooks/useSortable";
 import { formatDate } from "@/lib/format";
 import { formatBs, formatUsd, formatUsdWithBs } from "@/lib/currency";
@@ -80,13 +81,6 @@ const STATUS_META: Record<
     className: "bg-destructive/10 text-destructive",
   },
 };
-
-const STATUS_FILTERS: { value: "ALL" | PaymentStatus; label: string }[] = [
-  { value: "ALL", label: "Todos" },
-  { value: "PENDING", label: "Pendientes" },
-  { value: "APPROVED", label: "Aprobados" },
-  { value: "REJECTED", label: "Rechazados" },
-];
 
 const METHOD_META: Record<PaymentMethod, string> = {
   TRANSFER: "Transferencia",
@@ -140,8 +134,6 @@ export function PaymentsPage() {
   const formatAmount = (usd: number) => formatUsdWithBs(usd, bsRate);
   const runMutation = useMutationHandler();
 
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | PaymentStatus>("ALL");
   const [notice, setNotice] = useState<{
     text: string;
     tone: "success" | "danger";
@@ -199,20 +191,44 @@ export function PaymentsPage() {
     });
   }, [orders, packages, form.contact_id]);
 
-  const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return payments.filter((payment) => {
-      if (statusFilter !== "ALL" && payment.status !== statusFilter) {
-        return false;
-      }
-      if (!query) return true;
-      return (
-        payment.reference.toLowerCase().includes(query) ||
-        payment.bank.toLowerCase().includes(query) ||
-        contactName(payment).toLowerCase().includes(query)
-      );
-    });
-  }, [payments, search, statusFilter]);
+  const filterConfig = useMemo<TableFiltersConfig<Payment>>(
+    () => ({
+      searchPlaceholder: "Buscar por referencia, banco o cliente",
+      getSearchText: (payment) =>
+        [payment.reference, payment.bank, contactName(payment)].join(" "),
+      date: { label: "Fecha de pago", getDate: (payment) => payment.paid_at },
+      facets: [
+        {
+          key: "estado",
+          label: "Estado",
+          getValues: (payment) => payment.status,
+          options: (Object.keys(STATUS_META) as PaymentStatus[]).map(
+            (value) => ({ value, label: STATUS_META[value].label }),
+          ),
+        },
+        {
+          key: "metodo",
+          label: "Método",
+          getValues: (payment) => payment.method,
+          options: (Object.keys(METHOD_META) as PaymentMethod[]).map(
+            (value) => ({ value, label: METHOD_META[value] }),
+          ),
+        },
+        {
+          key: "tipo",
+          label: "Tipo",
+          getValues: (payment) => payment.kind,
+          options: (Object.keys(KIND_META) as PaymentKind[]).map((value) => ({
+            value,
+            label: KIND_META[value].label,
+          })),
+        },
+      ],
+    }),
+    [],
+  );
+  const filters = useTableFilters(payments, filterConfig);
+  const filtered = filters.filtered;
 
   const { sorted, sortKey, direction, toggle } = useSortable(filtered, {
     reference: (p) => p.reference.toLowerCase(),
@@ -333,7 +349,7 @@ export function PaymentsPage() {
   return (
     <>
       <PageHeader
-        title="Transacciones"
+        title="Pagos"
         description="Pagos reportados por los clientes y su validación contra el banco (simulada)."
       >
         <Button onClick={openCreate}>
@@ -374,44 +390,11 @@ export function PaymentsPage() {
         <SummaryTile
           label="Total de registros"
           value={String(payments.length)}
-          hint="Transacciones en el sistema"
+          hint="Pagos en el sistema"
         />
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="relative max-w-xs flex-1">
-          <Search
-            className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar por referencia, banco o cliente"
-            aria-label="Buscar pagos"
-            className="pl-9"
-          />
-        </div>
-        <div className="inline-flex rounded-lg border bg-muted/40 p-0.5">
-          {STATUS_FILTERS.map((filter) => (
-            <button
-              key={filter.value}
-              type="button"
-              aria-pressed={statusFilter === filter.value}
-              onClick={() => setStatusFilter(filter.value)}
-              className={cn(
-                "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                statusFilter === filter.value
-                  ? "bg-background text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {filter.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <TableFilters filters={filters} label="pagos" />
 
       <Card className="py-0">
         <CardContent className="px-0">
@@ -424,15 +407,15 @@ export function PaymentsPage() {
           ) : filtered.length === 0 ? (
             <EmptyState
               icon={Banknote}
-              illustration={search || statusFilter !== "ALL" ? "search" : "payment"}
-              title={search || statusFilter !== "ALL" ? "Sin resultados" : "Aún no hay pagos"}
+              illustration={filters.isFiltering ? "search" : "payment"}
+              title={filters.isFiltering ? "Sin resultados" : "Aún no hay pagos"}
               hint={
-                search || statusFilter !== "ALL"
+                filters.isFiltering
                   ? "Ningún pago coincide con el filtro."
                   : "Registra un pago reportado por un cliente para validarlo con el banco."
               }
               action={
-                search || statusFilter !== "ALL" ? undefined : (
+                filters.isFiltering ? undefined : (
                   <Button variant="outline" onClick={openCreate}>
                     <Plus data-icon="inline-start" aria-hidden="true" />
                     Registrar pago

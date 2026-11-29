@@ -6,7 +6,6 @@ import {
   MailCheck,
   Pencil,
   Plus,
-  Search,
   Trash2,
   Users,
 } from "lucide-react";
@@ -15,6 +14,7 @@ import { usersApi } from "@/api";
 import { UserAccessDialog } from "@/components/users/UserAccessDialog";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { TableFilters } from "@/components/shared/TableFilters";
 import { RolePill } from "@/components/shared/pills";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -56,6 +56,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useMutationHandler, usePageData } from "@/hooks/usePageData";
+import { useTableFilters, type TableFiltersConfig } from "@/hooks/useTableFilters";
 import { ariaSort, SortButton, useSortable } from "@/hooks/useSortable";
 import { roleLabel, roles } from "@/lib/roles";
 import type { User, UserRole } from "@/types";
@@ -72,7 +73,6 @@ export function UsersPage() {
   const { data: users, isLoading, error, reload } = usePageData(usersApi.list);
   const runMutation = useMutationHandler();
 
-  const [search, setSearch] = useState("");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -86,20 +86,24 @@ export function UsersPage() {
   } | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
 
-  const filteredUsers = useMemo(() => {
-    const list = users ?? [];
-    const query = search.trim().toLowerCase();
-
-    if (!query) {
-      return list;
-    }
-
-    return list.filter(
-      (user) =>
-        user.email.toLowerCase().includes(query) ||
-        roleLabel(user.role).toLowerCase().includes(query),
-    );
-  }, [users, search]);
+  const allUsers = useMemo(() => users ?? [], [users]);
+  const filterConfig = useMemo<TableFiltersConfig<User>>(
+    () => ({
+      searchPlaceholder: "Buscar por correo o rol",
+      getSearchText: (user) => `${user.email} ${roleLabel(user.role)}`,
+      facets: [
+        {
+          key: "rol",
+          label: "Rol",
+          getValues: (user) => user.role,
+          options: roles.map((role) => ({ value: role, label: roleLabel(role) })),
+        },
+      ],
+    }),
+    [],
+  );
+  const filters = useTableFilters(allUsers, filterConfig);
+  const filteredUsers = filters.filtered;
 
   const {
     sorted: sortedUsers,
@@ -187,7 +191,7 @@ export function UsersPage() {
     <>
       <PageHeader
         title="Usuarios"
-        description="Cuentas con acceso al sistema: administradores del panel, distribuidores y clientes."
+        description="Cuentas con acceso al sistema: administradores del panel, operadores de sede y clientes."
       >
         <Button onClick={openCreate}>
           <Plus data-icon="inline-start" aria-hidden="true" />
@@ -201,20 +205,7 @@ export function UsersPage() {
         </Alert>
       )}
 
-      <div className="mb-4 relative max-w-xs">
-        <Search
-          className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Buscar por correo o rol"
-          aria-label="Buscar usuarios"
-          className="pl-9"
-        />
-      </div>
+      <TableFilters filters={filters} label="usuarios" />
 
       <Card className="py-0">
         <CardContent className="px-0">
@@ -227,14 +218,14 @@ export function UsersPage() {
           ) : filteredUsers.length === 0 ? (
             <EmptyState
               icon={Users}
-              title={search ? "Sin resultados" : "Aún no hay usuarios"}
+              title={filters.isFiltering ? "Sin resultados" : "Aún no hay usuarios"}
               hint={
-                search
+                filters.isFiltering
                   ? "Ningún usuario coincide con la búsqueda. Prueba con otro correo o rol."
                   : "Crea la primera cuenta para dar acceso al panel o asignar responsables."
               }
               action={
-                search ? undefined : (
+                filters.isFiltering ? undefined : (
                   <Button variant="outline" onClick={openCreate}>
                     <Plus data-icon="inline-start" aria-hidden="true" />
                     Crear usuario

@@ -1,7 +1,9 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Pencil, Plus, Tag as TagIcon, Trash2 } from "lucide-react";
-import { tagsApi } from "@/api";
+import { agenciesApi, tagsApi } from "@/api";
+import { TableFilters } from "@/components/shared/TableFilters";
+import { useTableFilters, type TableFiltersConfig } from "@/hooks/useTableFilters";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -47,7 +49,11 @@ import type { Tag } from "@/types";
 
 export function TagsPage() {
   const { activeAgencyId } = useActiveAgency();
-  const { data: allTags, isLoading, error, reload } = usePageData(tagsApi.list);
+  const { data, isLoading, error, reload } = usePageData(() =>
+    Promise.all([tagsApi.list(), agenciesApi.list()]),
+  );
+  const allTags = data?.[0];
+  const agencies = useMemo(() => data?.[1] ?? [], [data]);
   const runMutation = useMutationHandler();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -73,12 +79,36 @@ export function TagsPage() {
     [allTags, activeAgencyId],
   );
 
+  const filterConfig = useMemo<TableFiltersConfig<Tag>>(
+    () => ({
+      searchPlaceholder: "Buscar etiqueta",
+      getSearchText: (tag) => tag.name,
+      date: { label: "Creada", getDate: (tag) => tag.created_at },
+      facets: [
+        {
+          key: "agencia",
+          label: "Agencia",
+          getValues: (tag) => tag.agency_id,
+          labelOf: (id) => agencies.find((agency) => agency.id === id)?.name ?? "—",
+        },
+        {
+          key: "color",
+          label: "Color",
+          getValues: (tag) => tag.color || NODE_COLORS[0].id,
+          labelOf: (id) => NODE_COLORS.find((color) => color.id === id)?.label ?? id,
+        },
+      ],
+    }),
+    [agencies],
+  );
+  const filters = useTableFilters(tags, filterConfig);
+
   const {
     sorted: sortedTags,
     sortKey,
     direction,
     toggle,
-  } = useSortable(tags, {
+  } = useSortable(filters.filtered, {
     name: (tag) => tag.name.toLowerCase(),
     created: (tag) => tag.created_at,
     updated: (tag) => tag.updated_at,
@@ -213,8 +243,18 @@ export function TagsPage() {
           </CardContent>
         </Card>
       ) : (
+        <>
+        <TableFilters filters={filters} label="etiquetas" />
         <Card className="py-0">
           <CardContent className="px-0">
+            {filters.filtered.length === 0 ? (
+              <EmptyState
+                icon={TagIcon}
+                illustration="search"
+                title="Sin resultados"
+                hint="Ninguna etiqueta coincide con los filtros."
+              />
+            ) : (
             <Table>
               <TableHeader>
                 <TableRow>
@@ -296,8 +336,10 @@ export function TagsPage() {
                 ))}
               </TableBody>
             </Table>
+            )}
           </CardContent>
         </Card>
+        </>
       )}
 
       <p className="mt-4 text-xs text-muted-foreground">

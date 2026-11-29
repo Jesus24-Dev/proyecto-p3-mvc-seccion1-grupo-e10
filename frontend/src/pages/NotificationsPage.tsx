@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   Bell,
   CheckCheck,
@@ -11,6 +11,8 @@ import {
 import { notificationsApi } from "@/api";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { TableFilters } from "@/components/shared/TableFilters";
+import { useTableFilters, type TableFiltersConfig } from "@/hooks/useTableFilters";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -72,43 +74,62 @@ const LEVEL_META: Record<
   },
 };
 
-const FILTERS: Array<{ id: "all" | Level; label: string }> = [
-  { id: "all", label: "Todas" },
-  { id: "success", label: "Éxito" },
-  { id: "info", label: "Información" },
-  { id: "warning", label: "Avisos" },
-  { id: "error", label: "Errores" },
-];
+const KIND_LABEL: Record<AppNotification["kind"], string> = {
+  PAYMENT: "Pagos",
+  PACKAGE: "Paquetes",
+  STATE: "Cambios de estado",
+  DELIVERY: "Entregas",
+  GENERAL: "General",
+};
 
 export function NotificationsPage() {
   const { data, isLoading, error, reload } = usePageData(notificationsApi.list);
   const notifications = data ?? [];
   const runMutation = useMutationHandler();
-  const [filter, setFilter] = useState<"all" | Level>("all");
 
   const withLevel = useMemo(
     () => notifications.map((n) => ({ ...n, level: levelOf(n) })),
     [notifications],
   );
 
-  const counts = useMemo(() => {
-    const base: Record<"all" | Level, number> = {
-      all: withLevel.length,
-      success: 0,
-      info: 0,
-      warning: 0,
-      error: 0,
-    };
-    for (const n of withLevel) {
-      base[n.level] += 1;
-    }
-    return base;
-  }, [withLevel]);
-
-  const visible = useMemo(
-    () => (filter === "all" ? withLevel : withLevel.filter((n) => n.level === filter)),
-    [withLevel, filter],
+  const filterConfig = useMemo<TableFiltersConfig<(typeof withLevel)[number]>>(
+    () => ({
+      searchPlaceholder: "Buscar en las notificaciones",
+      getSearchText: (n) => `${n.title} ${n.body}`,
+      date: { label: "Fecha", getDate: (n) => n.created_at },
+      facets: [
+        {
+          key: "tipo",
+          label: "Tipo",
+          getValues: (n) => n.kind,
+          options: (Object.keys(KIND_LABEL) as AppNotification["kind"][]).map(
+            (value) => ({ value, label: KIND_LABEL[value] }),
+          ),
+        },
+        {
+          key: "nivel",
+          label: "Severidad",
+          getValues: (n) => n.level,
+          options: (Object.keys(LEVEL_META) as Level[]).map((value) => ({
+            value,
+            label: LEVEL_META[value].label,
+          })),
+        },
+        {
+          key: "lectura",
+          label: "Lectura",
+          getValues: (n) => (n.read ? "leida" : "no-leida"),
+          options: [
+            { value: "no-leida", label: "No leídas" },
+            { value: "leida", label: "Leídas" },
+          ],
+        },
+      ],
+    }),
+    [],
   );
+  const filters = useTableFilters(withLevel, filterConfig);
+  const visible = filters.filtered;
 
   const unread = notifications.filter((n) => !n.read).length;
 
@@ -144,38 +165,7 @@ export function NotificationsPage() {
         </Alert>
       )}
 
-      {/* Filtros por severidad */}
-      <div className="mb-4 flex flex-wrap gap-1.5">
-        {FILTERS.map((option) => {
-          const isActive = filter === option.id;
-          return (
-            <button
-              key={option.id}
-              type="button"
-              aria-pressed={isActive}
-              onClick={() => setFilter(option.id)}
-              className={cn(
-                "inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                isActive
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card text-foreground hover:border-primary/40 hover:bg-muted/50",
-              )}
-            >
-              {option.label}
-              <span
-                className={cn(
-                  "rounded-full px-1.5 text-xs font-semibold tabular-nums",
-                  isActive
-                    ? "bg-primary-foreground/25 text-primary-foreground"
-                    : "bg-muted text-foreground",
-                )}
-              >
-                {counts[option.id]}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <TableFilters filters={filters} label="notificaciones" />
 
       <Card className="py-0">
         <CardContent className="px-0">
@@ -188,8 +178,13 @@ export function NotificationsPage() {
           ) : visible.length === 0 ? (
             <EmptyState
               icon={Bell}
-              title="Sin notificaciones"
-              hint="Cuando ocurra actividad en la red aparecerá aquí."
+              illustration={filters.isFiltering ? "search" : undefined}
+              title={filters.isFiltering ? "Sin resultados" : "Sin notificaciones"}
+              hint={
+                filters.isFiltering
+                  ? "Ninguna notificación coincide con los filtros."
+                  : "Cuando ocurra actividad en la red aparecerá aquí."
+              }
             />
           ) : (
             <ul className="divide-y">

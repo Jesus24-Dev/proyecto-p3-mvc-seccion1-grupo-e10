@@ -985,7 +985,7 @@ export function DashboardPage() {
           icon={Users}
           label="Usuarios"
           value={String(users.length)}
-          detail={`${stats.admins} admin · ${stats.distributors} ${stats.distributors === 1 ? "distribuidor" : "distribuidores"}`}
+          detail={`${stats.admins} admin · ${stats.distributors} ${stats.distributors === 1 ? "operador de sede" : "operadores de sede"}`}
         />
       ),
     },

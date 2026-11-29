@@ -1,20 +1,14 @@
-import { useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { CheckCircle2, Mail, MinusCircle, Search, XCircle } from "lucide-react";
+import { useMemo } from "react";
+import { Link } from "react-router-dom";
+import { CheckCircle2, Mail, MinusCircle, XCircle } from "lucide-react";
 import { automationsApi, contactsApi } from "@/api";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { TableFilters } from "@/components/shared/TableFilters";
+import { useTableFilters, type TableFiltersConfig } from "@/hooks/useTableFilters";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePageData } from "@/hooks/usePageData";
 import { cn } from "@/lib/utils";
@@ -89,51 +83,48 @@ export function ConversationsPage() {
   const contacts = data?.contacts ?? [];
   const emails = useMemo(() => data?.emails ?? [], [data]);
 
-  const [searchParams, setSearchParams] = useSearchParams();
-  // Filtro por contacto; se puede fijar por URL (?contact=<id>).
-  const [contactFilter, setContactFilter] = useState<string>(
-    () => searchParams.get("contact") ?? "all",
+  const filterConfig = useMemo<TableFiltersConfig<SentEmail>>(
+    () => ({
+      searchPlaceholder: "Buscar por contacto o automatización",
+      getSearchText: (email) =>
+        `${email.contactName} ${email.automationName} ${email.detail}`,
+      date: { label: "Fecha", getDate: (email) => email.at },
+      facets: [
+        {
+          key: "contacto",
+          label: "Contacto",
+          getValues: (email) => email.contactId,
+          labelOf: (id) => {
+            const contact = contacts.find((item) => item.id === id);
+            return contact
+              ? `${contact.first_name} ${contact.last_name}`.trim()
+              : "—";
+          },
+        },
+        {
+          key: "resultado",
+          label: "Resultado",
+          getValues: (email) => email.result,
+          options: [
+            { value: "OK", label: "Enviados" },
+            { value: "ERROR", label: "Con error" },
+            { value: "INFO", label: "Omitidos" },
+          ],
+        },
+        {
+          key: "automatizacion",
+          label: "Automatización",
+          getValues: (email) => email.automationId,
+          labelOf: (id) =>
+            emails.find((email) => email.automationId === id)?.automationName ??
+            "—",
+        },
+      ],
+    }),
+    [contacts, emails],
   );
-  const [resultFilter, setResultFilter] = useState<string>("all");
-  const [search, setSearch] = useState("");
-
-  function changeContact(value: string) {
-    setContactFilter(value);
-    const next = new URLSearchParams(searchParams);
-    if (value === "all") next.delete("contact");
-    else next.set("contact", value);
-    setSearchParams(next, { replace: true });
-  }
-
-  const visible = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return emails.filter((email) => {
-      if (contactFilter !== "all" && email.contactId !== contactFilter) {
-        return false;
-      }
-      if (resultFilter !== "all" && email.result !== resultFilter) return false;
-      if (!query) return true;
-      return (
-        email.contactName.toLowerCase().includes(query) ||
-        email.automationName.toLowerCase().includes(query) ||
-        email.detail.toLowerCase().includes(query)
-      );
-    });
-  }, [emails, contactFilter, resultFilter, search]);
-
-  const contactItems = [
-    { value: "all", label: "Todos los contactos" },
-    ...contacts.map((contact) => ({
-      value: contact.id,
-      label: `${contact.first_name} ${contact.last_name}`.trim(),
-    })),
-  ];
-  const resultItems = [
-    { value: "all", label: "Todos los resultados" },
-    { value: "OK", label: "Enviados" },
-    { value: "ERROR", label: "Con error" },
-    { value: "INFO", label: "Omitidos" },
-  ];
+  const filters = useTableFilters(emails, filterConfig);
+  const visible = filters.filtered;
 
   return (
     <div className="p-4 md:p-6">
@@ -148,53 +139,7 @@ export function ConversationsPage() {
         </Alert>
       )}
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="relative min-w-52 flex-1">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            aria-label="Buscar correos"
-            placeholder="Buscar por contacto o automatización"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            className="pl-8"
-          />
-        </div>
-        <Select
-          items={contactItems}
-          value={contactFilter}
-          onValueChange={(value) => changeContact(value as string)}
-        >
-          <SelectTrigger aria-label="Filtrar por contacto" className="w-56">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {contactItems.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          items={resultItems}
-          value={resultFilter}
-          onValueChange={(value) => setResultFilter(value as string)}
-        >
-          <SelectTrigger aria-label="Filtrar por resultado" className="w-48">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {resultItems.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      <TableFilters filters={filters} label="correos" />
 
       {isLoading ? (
         <div className="grid gap-2">
@@ -207,8 +152,13 @@ export function ConversationsPage() {
           <CardContent>
             <EmptyState
               icon={Mail}
-              title="Sin correos enviados"
-              hint="Cuando una automatización envíe un correo, aparecerá aquí."
+              illustration={filters.isFiltering ? "search" : undefined}
+              title={filters.isFiltering ? "Sin resultados" : "Sin correos enviados"}
+              hint={
+                filters.isFiltering
+                  ? "Ningún correo coincide con los filtros."
+                  : "Cuando una automatización envíe un correo, aparecerá aquí."
+              }
             />
           </CardContent>
         </Card>

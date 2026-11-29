@@ -5,7 +5,6 @@ import {
   Pencil,
   Plus,
   Power,
-  Search,
   Trash2,
   Users2,
 } from "lucide-react";
@@ -14,6 +13,7 @@ import { agenciesApi, usersApi } from "@/api";
 import { useActiveAgency } from "@/context/AgencyContext";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { TableFilters } from "@/components/shared/TableFilters";
 import { ActivePill } from "@/components/shared/pills";
 import { AgencyMembersDialog } from "@/components/agencies/AgencyMembersDialog";
 import { AgencyThemeDialog } from "@/components/agencies/AgencyThemeDialog";
@@ -57,6 +57,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useMutationHandler, usePageData } from "@/hooks/usePageData";
+import { useTableFilters, type TableFiltersConfig } from "@/hooks/useTableFilters";
 import { ariaSort, SortButton, useSortable } from "@/hooks/useSortable";
 import { roleLabel } from "@/lib/roles";
 import type { Agency } from "@/types";
@@ -82,7 +83,6 @@ export function AgenciesPage() {
   const [agencies, users] = data ?? [[], []];
   const runMutation = useMutationHandler();
 
-  const [search, setSearch] = useState("");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingAgency, setEditingAgency] = useState<Agency | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -110,23 +110,33 @@ export function AgenciesPage() {
     [users],
   );
 
-  const filteredAgencies = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    if (!query) {
-      return agencies;
-    }
-
-    return agencies.filter((agency) => {
-      const owner = userById.get(agency.user_id);
-
-      return (
-        agency.name.toLowerCase().includes(query) ||
-        agency.location.toLowerCase().includes(query) ||
-        owner?.email.toLowerCase().includes(query)
-      );
-    });
-  }, [agencies, search, userById]);
+  const filterConfig = useMemo<TableFiltersConfig<Agency>>(
+    () => ({
+      searchPlaceholder: "Buscar agencia o responsable",
+      getSearchText: (agency) =>
+        [agency.name, agency.location, userById.get(agency.user_id)?.email].join(" "),
+      facets: [
+        {
+          key: "estado",
+          label: "Estado",
+          getValues: (agency) => (agency.is_active ? "activa" : "inactiva"),
+          options: [
+            { value: "activa", label: "Activa" },
+            { value: "inactiva", label: "Inactiva" },
+          ],
+        },
+        {
+          key: "responsable",
+          label: "Responsable",
+          getValues: (agency) => agency.user_id,
+          labelOf: (id) => userById.get(id)?.email ?? "—",
+        },
+      ],
+    }),
+    [userById],
+  );
+  const filters = useTableFilters(agencies, filterConfig);
+  const filteredAgencies = filters.filtered;
 
   const {
     sorted: sortedAgencies,
@@ -271,20 +281,7 @@ export function AgenciesPage() {
         </Alert>
       )}
 
-      <div className="mb-4 relative max-w-xs">
-        <Search
-          className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Buscar agencia o responsable"
-          aria-label="Buscar agencias"
-          className="pl-9"
-        />
-      </div>
+      <TableFilters filters={filters} label="agencias" />
 
       <Card className="py-0">
         <CardContent className="px-0">
@@ -297,14 +294,14 @@ export function AgenciesPage() {
           ) : filteredAgencies.length === 0 ? (
             <EmptyState
               icon={Building2}
-              title={search ? "Sin resultados" : "Aún no hay agencias"}
+              title={filters.isFiltering ? "Sin resultados" : "Aún no hay agencias"}
               hint={
-                search
+                filters.isFiltering
                   ? "Ninguna agencia coincide con la búsqueda."
                   : "Registra la primera sucursal para empezar a organizar la red."
               }
               action={
-                search || users.length === 0 ? undefined : (
+                filters.isFiltering || users.length === 0 ? undefined : (
                   <Button variant="outline" onClick={openCreate}>
                     <Plus data-icon="inline-start" aria-hidden="true" />
                     Crear agencia

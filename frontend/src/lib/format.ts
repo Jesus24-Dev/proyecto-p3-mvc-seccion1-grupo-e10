@@ -43,17 +43,42 @@ export const ORDER_STATUSES: TransferStatus[] = [
   "REFUNDED",
 ];
 
+// Transiciones permitidas (espejo del backend). CANCELLED y REFUNDED son finales.
+export const ORDER_TRANSITIONS: Record<TransferStatus, TransferStatus[]> = {
+  CREATED: ["PENDING_PAYMENT", "PROCESSING", "CANCELLED"],
+  PENDING_PAYMENT: ["PROCESSING", "CANCELLED"],
+  IN_REVIEW: ["PROCESSING", "CANCELLED"],
+  PROCESSING: ["READY_FOR_PICKUP", "COMPLETED", "FAILED", "CANCELLED"],
+  READY_FOR_PICKUP: ["COMPLETED", "FAILED"],
+  FAILED: ["PROCESSING", "CANCELLED", "REFUNDED"],
+  COMPLETED: ["REFUNDED"],
+  CANCELLED: [],
+  REFUNDED: [],
+};
+
+/** Estados que el selector ofrece: el actual más los siguientes permitidos. */
+export function selectableOrderStatuses(
+  current: TransferStatus | null,
+): TransferStatus[] {
+  if (current === null) {
+    return ORDER_STATUSES.filter((status) => status !== "IN_REVIEW");
+  }
+  return ORDER_STATUSES.filter(
+    (status) => status === current || ORDER_TRANSITIONS[current].includes(status),
+  );
+}
+
 export function orderStatusLabel(status: TransferStatus): string {
   const labels: Record<TransferStatus, string> = {
-    CREATED: "Creada",
+    CREATED: "Registrado",
     PENDING_PAYMENT: "Pago pendiente",
     IN_REVIEW: "En revisión",
-    PROCESSING: "Procesando",
-    READY_FOR_PICKUP: "Lista para retiro",
-    COMPLETED: "Completada",
-    CANCELLED: "Cancelada",
-    FAILED: "Fallida",
-    REFUNDED: "Reembolsada",
+    PROCESSING: "En ruta",
+    READY_FOR_PICKUP: "Disponible para retiro",
+    COMPLETED: "Entregado",
+    CANCELLED: "Cancelado",
+    FAILED: "Fallido",
+    REFUNDED: "Reembolsado",
   };
 
   return labels[status];

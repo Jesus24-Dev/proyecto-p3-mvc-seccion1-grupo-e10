@@ -50,13 +50,17 @@ function OrderStepper({ status }: { status: TransferStatus }) {
       </div>
     );
   }
-  const currentIndex = HAPPY_FLOW.indexOf(status);
+  // "En revisión" ya no es parte del flujo; solo se muestra si el envío lo tiene.
+  const flow = HAPPY_FLOW.filter(
+    (step) => step !== "IN_REVIEW" || status === "IN_REVIEW",
+  );
+  const currentIndex = flow.indexOf(status);
   return (
     <ol className="flex items-center">
-      {HAPPY_FLOW.map((step, index) => {
+      {flow.map((step, index) => {
         const reached = index <= currentIndex;
         const isCurrent = index === currentIndex;
-        const isLast = index === HAPPY_FLOW.length - 1;
+        const isLast = index === flow.length - 1;
         return (
           <li key={step} className={cn("flex items-center", !isLast && "flex-1")}>
             <div className="flex flex-col items-center gap-1.5">

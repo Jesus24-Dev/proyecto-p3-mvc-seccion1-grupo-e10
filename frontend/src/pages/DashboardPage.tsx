@@ -751,12 +751,21 @@ export function DashboardPage() {
     [agencyPackages, range],
   );
 
+  // Envíos que cuentan como facturación: excluye cancelados, fallidos y reembolsados.
+  const billableOrders = useMemo(
+    () =>
+      scopedOrders.filter(
+        (order) => !["CANCELLED", "FAILED", "REFUNDED"].includes(order.status),
+      ),
+    [scopedOrders],
+  );
+
   const stats = useMemo(() => {
     const activeAgencies = agencies.filter((agency) => agency.is_active);
     const completedOrders = scopedOrders.filter(
       (order) => order.status === "COMPLETED",
     );
-    const totalAmount = scopedOrders.reduce(
+    const totalAmount = billableOrders.reduce(
       (sum, order) => sum + order.amount,
       0,
     );
@@ -776,7 +785,7 @@ export function DashboardPage() {
       admins,
       distributors,
     };
-  }, [users, agencies, scopedOrders, scopedPackages]);
+  }, [users, agencies, scopedOrders, billableOrders, scopedPackages]);
 
   const statusBreakdown = useMemo(() => {
     const counts = new Map<string, number>();
@@ -799,7 +808,7 @@ export function DashboardPage() {
   const amountSources = useMemo(() => {
     const sums = new Map<string, number>();
     if (activeAgency) {
-      for (const order of scopedOrders) {
+      for (const order of billableOrders) {
         sums.set(order.status, (sums.get(order.status) ?? 0) + order.amount);
       }
       return ORDER_STATUSES.filter((status) => sums.has(status)).map(
@@ -810,7 +819,7 @@ export function DashboardPage() {
       );
     }
     const agencyName = new Map(agencies.map((a) => [a.id, a.name]));
-    for (const order of scopedOrders) {
+    for (const order of billableOrders) {
       const key = order.origin_agency_id;
       sums.set(key, (sums.get(key) ?? 0) + order.amount);
     }
@@ -820,7 +829,7 @@ export function DashboardPage() {
         value,
       }))
       .sort((a, b) => b.value - a.value);
-  }, [scopedOrders, agencies, activeAgency]);
+  }, [billableOrders, agencies, activeAgency]);
 
   // Reparto de paquetes por estado físico, para la dona.
   const packageDonut = useMemo(() => {
@@ -882,7 +891,7 @@ export function DashboardPage() {
   const monthlyRevenue = useMemo(() => {
     const sums = new Map(monthBuckets.map((bucket) => [bucket.key, 0]));
 
-    for (const order of scopedOrders) {
+    for (const order of billableOrders) {
       const key = monthKeyOf(order.date_received);
 
       if (key !== null && sums.has(key)) {
@@ -891,7 +900,7 @@ export function DashboardPage() {
     }
 
     return monthBuckets.map((bucket) => sums.get(bucket.key) ?? 0);
-  }, [monthBuckets, scopedOrders]);
+  }, [monthBuckets, billableOrders]);
 
   const monthlyActivity = useMemo(() => {
     const orderCounts = new Map(monthBuckets.map((bucket) => [bucket.key, 0]));
@@ -1020,8 +1029,8 @@ export function DashboardPage() {
           value={formatAmount(stats.totalAmount)}
           detail={
             activeAgency
-              ? "Suma de las órdenes de la agencia activa"
-              : "Suma de todas las órdenes registradas"
+              ? "Órdenes de la agencia activa, sin canceladas, fallidas ni reembolsadas"
+              : "Órdenes registradas, sin canceladas, fallidas ni reembolsadas"
           }
           sources={amountSources}
           sourcesLabel={activeAgency ? "Por estado del envío" : "Por agencia de origen"}
@@ -1042,11 +1051,11 @@ export function DashboardPage() {
     },
     {
       id: "kpi-validated",
-      title: "Pagos validados",
+      title: "Cobrado",
       content: (
         <StatTile
           icon={BadgeCheck}
-          label="Pagos validados"
+          label="Cobrado"
           value={formatAmount(validatedTotal)}
           detail={`${validatedPayments.length} ${validatedPayments.length === 1 ? "pago aprobado" : "pagos aprobados"}`}
         />

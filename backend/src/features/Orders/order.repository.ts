@@ -10,7 +10,7 @@ export class OrderRepository {
         private packageRepository: PackageRepository = new PackageRepository(),
     ) {}
 
-    async findAll(scope?: AgencyScope): Promise<OrderEntity[]>{
+    async findAll(scope?: AgencyScope){
         return await prisma.orders.findMany({
             // Acota a envíos cuya agencia de origen o destino esté en el alcance.
             where: scope && !scope.all ? { OR: [
@@ -27,7 +27,16 @@ export class OrderRepository {
                 description: true,
                 amount: true,
                 status: true,
-                share_token: true
+                share_token: true,
+                // Solo nombres de los destinatarios, para la columna "Cliente".
+                packages: {
+                    where: { deleted_at: null },
+                    orderBy: { created_at: "asc" },
+                    select: {
+                        id: true,
+                        contact: { select: { id: true, first_name: true, last_name: true } },
+                    },
+                },
             }
         });
     }
@@ -48,6 +57,22 @@ export class OrderRepository {
                 share_token: true
             }
         });
+    }
+
+    /** Hechos para decidir si un envío puede marcarse como entregado. */
+    async findCompletionFacts(orderId: string) {
+        const packages = await prisma.packages.findMany({
+            where: { order_id: orderId, deleted_at: null },
+            select: { id: true, status: true },
+        });
+        const transactions = await prisma.transactions.findMany({
+            where: {
+                deleted_at: null,
+                OR: [{ order_id: orderId }, { package: { order_id: orderId } }],
+            },
+            select: { id: true, amount: true, status: true, method: true, kind: true, package_id: true },
+        });
+        return { packages, transactions };
     }
 
     async setShareToken(id: string, share_token: string | null): Promise<void>{

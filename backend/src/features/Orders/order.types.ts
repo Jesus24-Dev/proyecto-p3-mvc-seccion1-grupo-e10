@@ -35,6 +35,8 @@ export interface OrderResponse {
     amount: number;
     status: TransferStatus
     share_token: string | null
+    /** Solo en el listado: destinatarios de los paquetes del envío. */
+    packages?: { id: string; contact: { id: string; first_name: string; last_name: string } }[]
 }
 
 

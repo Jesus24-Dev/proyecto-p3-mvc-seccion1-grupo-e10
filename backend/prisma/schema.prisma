@@ -40,15 +40,15 @@ enum package_status {
 }
 
 enum transfer_status {
-  CREATED         // El usuario creó la orden pero no ha pagado.
-  PENDING_PAYMENT // Esperando depósito bancario o confirmación de tarjeta.
-  IN_REVIEW       // Retenido por validación de seguridad o cumplimiento (AML/KYC).
-  PROCESSING      // Pago confirmado, el dinero se está enviando al destino.
-  READY_FOR_PICKUP // (Si es efectivo) El beneficiario ya puede cobrarlo.
-  COMPLETED       // El dinero fue entregado o depositado con éxito.
-  CANCELLED       // El usuario canceló la operación antes del envío.
-  FAILED          // Error técnico o rechazo bancario.
-  REFUNDED        // El dinero fue devuelto al remitente.
+  CREATED         // Envío registrado, aún sin pago ni despacho.
+  PENDING_PAYMENT // Esperando que se reporte o valide el pago del envío.
+  IN_REVIEW       // En revisión manual (en desuso: ya no se ofrece para cambios nuevos).
+  PROCESSING      // En ruta: los paquetes viajan hacia la agencia destino.
+  READY_FOR_PICKUP // Disponible para retiro en la agencia destino.
+  COMPLETED       // Entregado: todos los paquetes llegaron y el envío está pagado.
+  CANCELLED       // Cancelado antes de completarse (estado final).
+  FAILED          // Fallido: extravío, rechazo del destinatario u otro problema de entrega.
+  REFUNDED        // Reembolsado al cliente (estado final).
 }
 
 // Estado de validación de un pago reportado por el cliente.

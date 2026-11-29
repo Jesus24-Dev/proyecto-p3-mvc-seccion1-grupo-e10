@@ -1,5 +1,5 @@
 import type {Request, Response} from 'express';
-import { OrderService, OrderNotFoundError } from './order.service';
+import { OrderService, OrderNotFoundError, OrderRuleError } from './order.service';
 import type { OrderResponse, ShareLinkResponse } from './order.types';
 import type { ErrorResponse } from '../../shared/error.responses.types';
 import type { CreateOrderBody, UpdateOrderBody } from './order.schema';
@@ -83,7 +83,7 @@ export class OrderController {
                     return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
                 }
             }
-            const order = await this.orderService.updateOrder(id, req.body);
+            const order = await this.orderService.updateOrder(id, req.body, existing);
             // Dispara las automatizaciones solo si el estado realmente cambia a COMPLETED.
             if (req.body.status === "COMPLETED" && existing.status !== "COMPLETED") {
                 safeFire(fireOrderCompleted(id), "order_completed");
@@ -99,6 +99,9 @@ export class OrderController {
         } catch (error){
             if (error instanceof OrderNotFoundError) {
                 return res.status(404).json({"status": "error", "message": "La orden solicitada no existe."})
+            }
+            if (error instanceof OrderRuleError) {
+                return res.status(error.httpStatus).json({"status": "error", "message": error.message})
             }
             return res.status(500).json({"status": "error", "message": "No se pudo actualizar la orden."})
         }

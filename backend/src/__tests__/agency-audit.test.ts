@@ -81,7 +81,7 @@ describe("auditoría de agencias", () => {
 describe("auditoría de órdenes", () => {
   const body = {
     user_id: "11111111-1111-4111-8111-111111111111",
-    date_arrived: new Date().toISOString(),
+    date_arrived: new Date(Date.now() + 86400000).toISOString(),
     date_received: new Date().toISOString(),
     origin_agency_id: "11111111-1111-4111-8111-111111111111",
     destination_agency_id: "22222222-2222-4222-8222-222222222222",

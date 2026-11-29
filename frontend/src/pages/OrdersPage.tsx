@@ -59,7 +59,7 @@ import { useMutationHandler, usePageData } from "@/hooks/usePageData";
 import { ariaSort, SortButton, useSortable } from "@/hooks/useSortable";
 import { useActiveAgency } from "@/context/AgencyContext";
 import {
-  ORDER_STATUSES,
+  selectableOrderStatuses,
   formatAmount,
   formatDate,
   orderStatusLabel,
@@ -102,6 +102,17 @@ const emptyForm: FormState = {
   amount: "",
   status: "CREATED",
 };
+
+/** Destinatario del envío: contacto del primer paquete, "Varios" si hay más de uno. */
+function recipientLabel(order: Order): string {
+  const contacts = new Map(
+    (order.packages ?? []).map((pkg) => [pkg.contact.id, pkg.contact]),
+  );
+  if (contacts.size === 0) return "—";
+  if (contacts.size > 1) return "Varios";
+  const [only] = [...contacts.values()];
+  return `${only.first_name} ${only.last_name}`.trim();
+}
 
 export function OrdersPage() {
   const { data, isLoading, error, reload } = usePageData(() =>
@@ -169,6 +180,7 @@ export function OrdersPage() {
         order.description.toLowerCase().includes(query) ||
         orderStatusLabel(order.status).toLowerCase().includes(query) ||
         client?.email.toLowerCase().includes(query) ||
+        recipientLabel(order).toLowerCase().includes(query) ||
         origin?.name.toLowerCase().includes(query) ||
         destination?.name.toLowerCase().includes(query)
       );
@@ -187,16 +199,31 @@ export function OrdersPage() {
     status: (order) => orderStatusLabel(order.status),
   });
 
+  // Solo agencias activas para envíos nuevos; al editar se conserva el valor actual.
+  const selectableAgencies = useMemo(
+    () =>
+      agencies.filter(
+        (agency) =>
+          agency.is_active ||
+          (editingOrder !== null &&
+            (agency.id === editingOrder.origin_agency_id ||
+              agency.id === editingOrder.destination_agency_id)),
+      ),
+    [agencies, editingOrder],
+  );
+  const allowedStatuses = selectableOrderStatuses(editingOrder?.status ?? null);
+
   const canCreate =
     users.length > 0 && agencies.length > 0 && contacts.length > 0;
 
   function openCreate() {
+    const activeAgencies = agencies.filter((agency) => agency.is_active);
     setEditingOrder(null);
     setForm({
       ...emptyForm,
       user_id: users[0]?.id ?? "",
-      origin_agency_id: agencies[0]?.id ?? "",
-      destination_agency_id: agencies[1]?.id ?? agencies[0]?.id ?? "",
+      origin_agency_id: activeAgencies[0]?.id ?? "",
+      destination_agency_id: activeAgencies[1]?.id ?? activeAgencies[0]?.id ?? "",
     });
     setPackageRows([makePackageRow(contacts[0]?.id ?? "")]);
     setFormError(null);
@@ -406,8 +433,9 @@ export function OrdersPage() {
                     />
                   </TableHead>
                   <TableHead>Ruta</TableHead>
-                  <TableHead className="hidden lg:table-cell">
-                    Cliente
+                  <TableHead className="hidden lg:table-cell">Cliente</TableHead>
+                  <TableHead className="hidden xl:table-cell">
+                    Registrado por
                   </TableHead>
                   <TableHead
                     className="text-right"
@@ -473,6 +501,9 @@ export function OrdersPage() {
                         </span>
                       </TableCell>
                       <TableCell className="hidden lg:table-cell">
+                        {recipientLabel(order)}
+                      </TableCell>
+                      <TableCell className="hidden xl:table-cell">
                         {client?.email ?? "—"}
                       </TableCell>
                       <TableCell className="text-right font-medium tabular-nums">
@@ -538,7 +569,7 @@ export function OrdersPage() {
               {editingOrder ? "Editar envío" : "Registrar envío"}
             </DialogTitle>
             <DialogDescription>
-              Indica el cliente, la ruta entre agencias y los datos de la
+              Indica quién registra el envío, la ruta entre agencias y los datos de la
               encomienda.
             </DialogDescription>
           </DialogHeader>
@@ -559,7 +590,7 @@ export function OrdersPage() {
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="order-client">Cliente</Label>
+              <Label htmlFor="order-client">Registrado por</Label>
               <Select
                 items={users.map((user) => ({
                   value: user.id,
@@ -605,7 +636,7 @@ export function OrdersPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {agencies.map((agency) => (
+                    {selectableAgencies.map((agency) => (
                       <SelectItem key={agency.id} value={agency.id}>
                         {agency.name}
                       </SelectItem>
@@ -616,7 +647,7 @@ export function OrdersPage() {
               <div className="grid gap-2">
                 <Label htmlFor="order-destination">Agencia de destino</Label>
                 <Select
-                  items={agencies.map((agency) => ({
+                  items={selectableAgencies.map((agency) => ({
                     value: agency.id,
                     label: agency.name,
                   }))}
@@ -632,7 +663,7 @@ export function OrdersPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {agencies.map((agency) => (
+                    {selectableAgencies.map((agency) => (
                       <SelectItem key={agency.id} value={agency.id}>
                         {agency.name}
                       </SelectItem>
@@ -695,7 +726,7 @@ export function OrdersPage() {
               <div className="grid gap-2">
                 <Label htmlFor="order-status">Estado</Label>
                 <Select
-                  items={ORDER_STATUSES.map((status) => ({
+                  items={allowedStatuses.map((status) => ({
                     value: status,
                     label: orderStatusLabel(status),
                   }))}
@@ -711,7 +742,7 @@ export function OrdersPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {ORDER_STATUSES.map((status) => (
+                    {allowedStatuses.map((status) => (
                       <SelectItem key={status} value={status}>
                         {orderStatusLabel(status)}
                       </SelectItem>

@@ -3,6 +3,10 @@ import {
   AiProviderError,
   generateText,
 } from "../../shared/ai.js";
+import {
+  enabledMessagingKinds,
+  type MessagingStepKind,
+} from "../Automations/engine/channels.js";
 
 export class AiServiceError extends Error {
   constructor(
@@ -15,13 +19,21 @@ export class AiServiceError extends Error {
 }
 
 // Tipos de paso válidos que la IA puede proponer (sin ramificación por ahora).
-const ALLOWED_STEP_KINDS = [
+// Los pasos de mensajería distintos del correo solo se ofrecen si su canal está
+// habilitado (ENABLED_CHANNELS en ../Automations/engine/channels.ts).
+const ALLOWED_STEP_KINDS: readonly AllowedKind[] = [
   "wait",
   "send_email",
+  ...enabledMessagingKinds(),
   "add_tag",
   "send_webhook",
-] as const;
-type AllowedKind = (typeof ALLOWED_STEP_KINDS)[number];
+];
+type AllowedKind =
+  | "wait"
+  | "send_email"
+  | MessagingStepKind
+  | "add_tag"
+  | "send_webhook";
 
 const TRIGGER_EVENTS = [
   "contact_created",
@@ -93,6 +105,7 @@ export class AiService {
       "Cada step es un objeto con 'kind' y sus campos. Tipos permitidos y campos:",
       "- wait: { amount:number, unit:'minutes'|'hours'|'days' }",
       "- send_email: { subject:string, body:string }",
+      ...enabledMessagingKinds().map((kind) => `- ${kind}: { message:string }`),
       "- add_tag: { tag:string }",
       "- send_webhook: { url:string, method:'POST'|'GET' }",
       "La secuencia es LINEAL (sin ramificaciones). No incluyas el disparador; se agrega automáticamente.",
@@ -181,6 +194,10 @@ function normalizeStep(
         subject: str(step.subject),
         body: str(step.body),
       };
+    case "send_whatsapp":
+    case "send_instagram":
+    case "send_messenger":
+      return { kind, message: str(step.message) };
     case "add_tag":
       return { kind, tag: str(step.tag) };
     case "send_webhook":

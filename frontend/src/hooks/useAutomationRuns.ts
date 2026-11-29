@@ -22,9 +22,12 @@ export type NodeStat = {
 export type NodeStats = Record<string, NodeStat>;
 
 // Agregados por nodo desde una lista de ejecuciones: cuántos contactos hay
-// parados en cada paso ahora y el acumulado ok/error del nodo.
+// parados en cada paso ahora y el acumulado ok del nodo. El estado de error
+// refleja solo el evento más reciente del nodo: un fallo antiguo (p. ej. de
+// antes de cambiar el paso) no debe pintar de rojo un nodo que ya funciona.
 export function computeNodeStats(runs: AutomationRun[]): NodeStats {
   const stats: NodeStats = {};
+  const latest: Record<string, AutomationRunEvent> = {};
   const ensure = (id: string): NodeStat =>
     (stats[id] ??= { active: 0, ok: 0, error: 0, visited: 0 });
 
@@ -41,10 +44,17 @@ export function computeNodeStats(runs: AutomationRun[]): NodeStats {
       stat.visited += 1;
       if (event.result === "OK") {
         stat.ok += 1;
-      } else if (event.result === "ERROR") {
-        stat.error += 1;
-        stat.lastError = event.detail;
       }
+      const previous = latest[event.node_id];
+      if (!previous || event.created_at >= previous.created_at) {
+        latest[event.node_id] = event;
+      }
+    }
+  }
+  for (const [nodeId, event] of Object.entries(latest)) {
+    if (event.result === "ERROR") {
+      stats[nodeId].error = 1;
+      stats[nodeId].lastError = event.detail;
     }
   }
   return stats;

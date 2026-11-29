@@ -18,7 +18,25 @@ type SendEmailInput = {
 export type EmailResult = {
   sent: boolean;
   simulated: boolean;
+  /** Motivo del rechazo (código HTTP y mensaje de Resend); sin clave ni payload. */
+  error?: string;
 };
+
+// Extrae el mensaje del error de Resend (`{ message }`) sin exponer el resto.
+function resendErrorMessage(raw: string): string {
+  try {
+    const parsed = JSON.parse(raw) as { message?: unknown; error?: unknown };
+    if (typeof parsed.message === "string" && parsed.message.trim()) {
+      return parsed.message.trim();
+    }
+    if (typeof parsed.error === "string" && parsed.error.trim()) {
+      return parsed.error.trim();
+    }
+  } catch {
+    // Respuesta que no es JSON: se usa el texto recortado.
+  }
+  return raw.trim().slice(0, 200);
+}
 
 // Modo demo: no hay RESEND_API_KEY, así que el correo se simula. Solo en este
 // modo los endpoints públicos pueden devolver tokens en la respuesta.
@@ -75,7 +93,12 @@ export async function sendEmail(input: SendEmailInput): Promise<EmailResult> {
     if (!response.ok) {
       const detail = await response.text();
       console.error(`[mailer] Resend respondió ${response.status}: ${detail}`);
-      return { sent: false, simulated: false };
+      const reason = resendErrorMessage(detail);
+      return {
+        sent: false,
+        simulated: false,
+        error: `Resend rechazó el envío (${response.status})${reason ? `: ${reason}` : "."}`,
+      };
     }
     return { sent: true, simulated: false };
   } catch (error) {

@@ -71,7 +71,7 @@ export class AutomationController {
                     html,
                 });
                 if (!result.sent) {
-                    return res.status(502).json({ status: "error", message: "El proveedor de correo rechazó el envío." });
+                    return res.status(502).json({ status: "error", message: result.error ?? "El proveedor de correo rechazó el envío." });
                 }
                 return res.status(200).json({
                     detail: result.simulated

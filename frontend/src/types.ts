@@ -516,6 +516,8 @@ export interface AutomationDefinition {
   /** Ajustes globales del flujo (dominio de envío). */
   settings?: {
     email_from_domain?: string;
+    /** Solo se usa si el canal WhatsApp está habilitado. */
+    whatsapp_from?: string;
     /** Permite que un contacto se inscriba de nuevo aunque ya esté en curso. */
     allow_reentry?: boolean;
   };

@@ -1,6 +1,7 @@
 import type { AutomationRunRepository } from "../automation.run.repository.js";
 import { interpolate } from "./context.js";
-import { getMessageProvider } from "./providers.js";
+import { getMessageProvider, NoProviderError, type Channel } from "./providers.js";
+import { isChannelStepEnabled } from "./channels.js";
 import { generateAiText } from "./aiText.js";
 import { notify } from "../../Notifications/notification.helper.js";
 import type { EngineContext, ExecResult, StepData } from "./types.js";
@@ -217,15 +218,39 @@ export async function executeNode(
       return { result: "OK", detail: "Nota creada en la ficha", branchId: "out" };
     }
 
-    // Canales retirados: los flujos antiguos siguen cargando, pero el paso se omite.
+    // Canales desactivados (ver ENABLED_CHANNELS en ./channels.ts): los flujos
+    // antiguos siguen cargando, pero el paso se omite sin generar fallos.
+    // Al activar un canal, el paso se envía por el proveedor (teléfono del contacto).
     case "send_whatsapp":
     case "send_instagram":
-    case "send_messenger":
-      return {
-        result: "INFO",
-        detail: "Canal no disponible: solo correo",
-        branchId: "out",
-      };
+    case "send_messenger": {
+      if (!isChannelStepEnabled(data.kind)) {
+        return {
+          result: "INFO",
+          detail: "Canal no disponible: solo correo",
+          branchId: "out",
+        };
+      }
+      try {
+        const { detail } = await getMessageProvider().send({
+          channel: data.kind as Channel,
+          to: ctx.vars.telefono || "",
+          message: interpolate(data.message ?? "", ctx),
+        });
+        return { result: "OK", detail, branchId: "out" };
+      } catch (error) {
+        return {
+          result: "ERROR",
+          detail:
+            error instanceof NoProviderError
+              ? error.message
+              : error instanceof Error
+                ? error.message
+                : "No se pudo enviar.",
+          branchId: "out",
+        };
+      }
+    }
 
     case "send_email": {
       let rawBody = data.body ?? "";

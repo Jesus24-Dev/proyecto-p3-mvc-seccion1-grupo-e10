@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
 import {
   CheckCircle2,
@@ -42,6 +43,9 @@ export function StepNodeComponent({ id, data, selected }: NodeProps<StepNode>) {
   const branches = branchesFor(data);
   const isBranching = data.kind === "condition" || data.kind === "switch";
   const warning = stepWarning(data);
+  // Detalle largo (motivo de error): una línea; se expande al pasar el cursor,
+  // enfocar o hacer clic.
+  const [errorExpanded, setErrorExpanded] = useState(false);
   // Modo "En vivo": el editor inyecta los agregados de ejecución y el nodo se
   // vuelve de solo lectura (sin toolbar ni botones "+").
   const live = (data as StepData & { __live?: NodeLiveInfo }).__live;
@@ -88,7 +92,7 @@ export function StepNodeComponent({ id, data, selected }: NodeProps<StepNode>) {
     <div className="flex flex-col items-center">
       <div
         className={cn(
-          "relative w-60 rounded-xl border bg-background p-3 shadow-sm transition-all",
+          "group/node relative w-60 rounded-xl border bg-background p-3 shadow-sm transition-all",
           selected && "border-ring ring-3 ring-ring/30",
           // En vivo: el borde codifica el estado del nodo.
           liveStatus === "running" &&
@@ -132,8 +136,15 @@ export function StepNodeComponent({ id, data, selected }: NodeProps<StepNode>) {
           />
         )}
 
-        {selected && !live && (
-          <div className="nodrag nopan absolute -top-3 right-2 flex items-center gap-0.5 rounded-full border bg-background px-1 py-0.5 shadow-sm">
+        {/* Acciones secundarias: solo al pasar el cursor, enfocar o seleccionar. */}
+        {!live && (
+          <div
+            className={cn(
+              "nodrag nopan absolute -top-3 right-2 flex items-center gap-0.5 rounded-full border bg-background px-1 py-0.5 shadow-sm transition-opacity",
+              "opacity-0 group-focus-within/node:opacity-100 group-hover/node:opacity-100 motion-reduce:transition-none",
+              selected && "opacity-100",
+            )}
+          >
             <button
               type="button"
               className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
@@ -189,7 +200,10 @@ export function StepNodeComponent({ id, data, selected }: NodeProps<StepNode>) {
             <p className="truncate text-sm font-medium">
               {data.label?.trim() || meta.label}
             </p>
-            <p className="truncate text-xs text-muted-foreground">
+            <p
+              className="truncate text-xs text-muted-foreground"
+              title={meta.summary(data)}
+            >
               {meta.summary(data)}
             </p>
           </div>
@@ -197,16 +211,28 @@ export function StepNodeComponent({ id, data, selected }: NodeProps<StepNode>) {
 
         {/* En vivo: motivo del último fallo del nodo, legible en el lienzo. */}
         {liveStatus === "error" && live?.lastError && (
-          <p
-            className="mt-2 flex items-start gap-1 rounded-md bg-destructive/10 px-2 py-1 text-xs text-destructive"
+          <button
+            type="button"
+            className="nodrag nopan mt-2 flex w-full cursor-pointer items-start gap-1 rounded-md bg-destructive/10 px-2 py-1 text-left text-xs text-destructive outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"
             title={live.lastError}
+            aria-expanded={errorExpanded}
+            onClick={() => setErrorExpanded((value) => !value)}
           >
             <TriangleAlert
               className="mt-0.5 size-3 shrink-0"
               aria-hidden="true"
             />
-            <span className="line-clamp-2">{live.lastError}</span>
-          </p>
+            <span
+              className={cn(
+                "min-w-0",
+                errorExpanded
+                  ? "break-words"
+                  : "line-clamp-1 group-hover/node:line-clamp-none group-hover/node:break-words",
+              )}
+            >
+              {live.lastError}
+            </span>
+          </button>
         )}
 
         {!isBranching && (

@@ -10,7 +10,7 @@ import {
   BackgroundVariant,
   Controls,
   MarkerType,
-  MiniMap,
+  Panel,
   ReactFlow,
   useNodesState,
   type Connection,
@@ -22,7 +22,10 @@ import {
   AlignVerticalJustifyCenter,
   ArrowLeft,
   Braces,
+  ChevronDown,
+  Ellipsis,
   Filter,
+  PanelRight,
   Play,
   Plus,
   Save,
@@ -43,6 +46,13 @@ import {
   emailTemplatesApi,
   tagsApi,
 } from "@/api";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/context/AuthContext";
 import { useActiveAgency } from "@/context/AgencyContext";
 import { useMutationHandler } from "@/hooks/usePageData";
@@ -54,6 +64,8 @@ import {
   BRANCH_FIELDS,
   CONDITION_OPERATORS,
   CONTACT_FIELDS,
+  ADDABLE_STEPS,
+  ENABLED_CHANNELS,
   NOTE_KINDS,
   DEFAULT_NOTE_COLOR,
   NODE_COLORS,
@@ -63,6 +75,7 @@ import {
   WAIT_UNITS,
   branchesFor,
   defaultDataFor,
+  isChannelStepEnabled,
   mergeVariables,
   normalizeVariableToken,
   type AutomationVariable,
@@ -123,8 +136,9 @@ const WEBHOOK_METHODS = [
 // Catálogo de acciones del panel derecho, agrupado como en un builder real.
 const ACTION_CATALOG: Array<{ group: string; kinds: StepKind[] }> = [
   {
-    group: "Correo",
-    kinds: ["send_email"],
+    group: ENABLED_CHANNELS.length > 1 ? "Mensajería" : "Correo",
+    // Los pasos de canales no habilitados se filtran con ADDABLE_STEPS.
+    kinds: ["send_whatsapp", "send_instagram", "send_messenger", "send_email"],
   },
   {
     group: "Contacto",
@@ -201,12 +215,18 @@ export function AutomationEditorPage() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Panel lateral (acciones / configuración del paso): cerrado por defecto;
+  // se abre solo al elegir un paso o al insertar con un "+".
+  const [panelOpen, setPanelOpen] = useState(false);
   // Ajustes globales del flujo (aplican a todos los pasos).
   const [flowSettings, setFlowSettings] = useState<{
     email_from_domain: string;
+    /** Remitente de WhatsApp: solo se usa si el canal está habilitado. */
+    whatsapp_from: string;
     allow_reentry: boolean;
   }>({
     email_from_domain: "",
+    whatsapp_from: "",
     allow_reentry: false,
   });
   // Filtros de las vistas de ejecución: por contacto ("all" = todos) y por
@@ -524,6 +544,7 @@ export function AutomationEditorPage() {
         if (loadedSettings) {
           setFlowSettings({
             email_from_domain: loadedSettings.email_from_domain ?? "",
+            whatsapp_from: loadedSettings.whatsapp_from ?? "",
             allow_reentry: loadedSettings.allow_reentry ?? false,
           });
         }
@@ -949,6 +970,9 @@ export function AutomationEditorPage() {
       variables: customVariables,
       settings: {
         email_from_domain: flowSettings.email_from_domain,
+        ...(ENABLED_CHANNELS.includes("whatsapp")
+          ? { whatsapp_from: flowSettings.whatsapp_from }
+          : {}),
         allow_reentry: flowSettings.allow_reentry,
       },
     };
@@ -1027,6 +1051,11 @@ export function AutomationEditorPage() {
   }
 
   const showCatalog = Boolean(pending) || (!selectedStep && !selectedNote);
+  const showPanel =
+    panelOpen ||
+    Boolean(pending) ||
+    Boolean(selectedStep) ||
+    Boolean(selectedNote);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -1046,88 +1075,6 @@ export function AutomationEditorPage() {
           aria-label="Nombre de la automatización"
           className="h-9 max-w-xs font-medium"
         />
-        {/* Carpeta = grupo para organizar los flujos en la lista. */}
-        <Select
-          items={[
-            { value: "__none__", label: "Sin carpeta" },
-            ...[...new Set([...folderOptions, folder].filter(Boolean))].map(
-              (option) => ({ value: option, label: option }),
-            ),
-            { value: "__new__", label: "＋ Nueva carpeta…" },
-          ]}
-          value={folder || "__none__"}
-          onValueChange={(value) => {
-            if (value === "__new__") {
-              setNewFolderName("");
-              setNewFolderOpen(true);
-              return;
-            }
-            setFolder(value === "__none__" ? "" : (value as string));
-          }}
-        >
-          <SelectTrigger
-            aria-label="Carpeta para organizar el flujo"
-            title="Carpeta: agrupa este flujo con otros en la lista de automatizaciones"
-            className="h-9 w-44"
-          >
-            <SelectValue placeholder="Sin carpeta" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__none__">Sin carpeta</SelectItem>
-            {[...new Set([...folderOptions, folder].filter(Boolean))].map(
-              (option) => (
-                <SelectItem key={option} value={option}>
-                  {option}
-                </SelectItem>
-              ),
-            )}
-            <SelectItem value="__new__">＋ Nueva carpeta…</SelectItem>
-          </SelectContent>
-        </Select>
-        <Dialog open={newFolderOpen} onOpenChange={setNewFolderOpen}>
-          <DialogContent className="sm:max-w-sm">
-            <DialogHeader>
-              <DialogTitle>Nueva carpeta</DialogTitle>
-              <DialogDescription>
-                Agrupa automatizaciones relacionadas para encontrarlas fácil.
-              </DialogDescription>
-            </DialogHeader>
-            <Input
-              autoFocus
-              value={newFolderName}
-              onChange={(event) => setNewFolderName(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && newFolderName.trim()) {
-                  event.preventDefault();
-                  const name = newFolderName.trim();
-                  setFolderOptions((current) => [...new Set([...current, name])]);
-                  setFolder(name);
-                  setNewFolderOpen(false);
-                }
-              }}
-              placeholder="p. ej. Bienvenida, Postventa…"
-            />
-            <DialogFooter>
-              <Button
-                variant="outline"
-                onClick={() => setNewFolderOpen(false)}
-              >
-                Cancelar
-              </Button>
-              <Button
-                disabled={!newFolderName.trim()}
-                onClick={() => {
-                  const name = newFolderName.trim();
-                  setFolderOptions((current) => [...new Set([...current, name])]);
-                  setFolder(name);
-                  setNewFolderOpen(false);
-                }}
-              >
-                Crear carpeta
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
         <label className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm text-muted-foreground select-none">
           <Switch
             checked={isActive}
@@ -1136,34 +1083,46 @@ export function AutomationEditorPage() {
           />
           <span className="font-medium">{isActive ? "Activa" : "Pausada"}</span>
         </label>
-        <Button variant="outline" size="sm" onClick={autoAlign}>
-          <AlignVerticalJustifyCenter data-icon="inline-start" aria-hidden="true" />
-          Auto-alinear
-        </Button>
-        <Button variant="outline" size="sm" onClick={addNote}>
-          <StickyNote data-icon="inline-start" aria-hidden="true" />
-          Nota
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setVariablesOpen(true)}
-        >
-          <Braces data-icon="inline-start" aria-hidden="true" />
-          Variables
-        </Button>
-        <Button
-          size="sm"
-          className={AI_BUTTON_CLASS}
-          onClick={() => setAiOpen(true)}
-        >
-          <Sparkles data-icon="inline-start" aria-hidden="true" />
-          Generar con IA
-        </Button>
-        <Button variant="outline" size="sm" onClick={() => setSettingsOpen(true)}>
-          <Settings data-icon="inline-start" aria-hidden="true" />
-          Ajustes
-        </Button>
+        {/* Acciones secundarias agrupadas: la barra solo muestra lo primario. */}
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label="Más acciones del flujo"
+                title="Más acciones: auto-alinear, nota, variables, IA y ajustes"
+              />
+            }
+          >
+            <Ellipsis data-icon="inline-start" aria-hidden="true" />
+            Más
+            <ChevronDown data-icon="inline-end" aria-hidden="true" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-52">
+            <DropdownMenuItem onClick={autoAlign}>
+              <AlignVerticalJustifyCenter aria-hidden="true" />
+              Auto-alinear
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={addNote}>
+              <StickyNote aria-hidden="true" />
+              Agregar nota
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setVariablesOpen(true)}>
+              <Braces aria-hidden="true" />
+              Variables
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setAiOpen(true)}>
+              <Sparkles aria-hidden="true" />
+              Generar con IA
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => setSettingsOpen(true)}>
+              <Settings aria-hidden="true" />
+              Ajustes y carpeta
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <div className="ms-auto flex items-center gap-2">
           {!isNew && (
             <Button
@@ -1287,7 +1246,8 @@ export function AutomationEditorPage() {
 
       <div
         className={cn(
-          "grid min-h-0 flex-1 items-stretch gap-4 lg:grid-cols-[1fr_20rem]",
+          "grid min-h-0 flex-1 items-stretch gap-4",
+          showPanel && "lg:grid-cols-[1fr_20rem]",
           view !== "builder" && "hidden",
         )}
       >
@@ -1337,23 +1297,36 @@ export function AutomationEditorPage() {
                 showInteractive={false}
                 className="!rounded-lg !border !border-border !bg-background !shadow-sm [&>button]:!border-border [&>button]:!bg-background [&>button]:!fill-muted-foreground hover:[&>button]:!bg-muted"
               />
-              <MiniMap
-                pannable
-                zoomable
-                className="!rounded-lg !border !border-border !bg-card"
-                maskColor="color-mix(in oklch, var(--muted) 55%, transparent)"
-                nodeColor={(node) =>
-                  node.type === "note"
-                    ? "var(--muted-foreground)"
-                    : (node.data as StepData)?.kind === "trigger"
-                      ? "var(--primary)"
-                      : "var(--border)"
-                }
-              />
+              <Panel position="top-right">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-pressed={showPanel}
+                  aria-label={
+                    showPanel
+                      ? "Ocultar panel de acciones"
+                      : "Mostrar panel de acciones"
+                  }
+                  onClick={() => {
+                    if (showPanel) {
+                      setPanelOpen(false);
+                      setPending(null);
+                      setSelectedId(null);
+                    } else {
+                      setPanelOpen(true);
+                    }
+                  }}
+                >
+                  <PanelRight data-icon="inline-start" aria-hidden="true" />
+                  Acciones
+                </Button>
+              </Panel>
             </ReactFlow>
           </div>
         </Card>
 
+        {showPanel && (
         <Card className="min-h-0 self-stretch overflow-y-auto lg:max-h-[calc(100dvh-13rem)]">
           <CardContent className="grid gap-4">
             {showCatalog ? (
@@ -1383,7 +1356,9 @@ export function AutomationEditorPage() {
                 </div>
                 <div className="grid gap-4">
                   {ACTION_CATALOG.map((group) => {
-                    const kinds = group.kinds.filter((kind) =>
+                    const kinds = group.kinds
+                      .filter((kind) => ADDABLE_STEPS.includes(kind))
+                      .filter((kind) =>
                       STEP_META[kind].label
                         .toLowerCase()
                         .includes(actionQuery.trim().toLowerCase()),
@@ -1463,6 +1438,7 @@ export function AutomationEditorPage() {
             ) : null}
           </CardContent>
         </Card>
+        )}
       </div>
 
       {view === "live" && (
@@ -1512,19 +1488,6 @@ export function AutomationEditorPage() {
                 <Controls
                   showInteractive={false}
                   className="!rounded-lg !border !border-border !bg-background !shadow-sm [&>button]:!border-border [&>button]:!bg-background [&>button]:!fill-muted-foreground hover:[&>button]:!bg-muted"
-                />
-                <MiniMap
-                  pannable
-                  zoomable
-                  className="!rounded-lg !border !border-border !bg-card"
-                  maskColor="color-mix(in oklch, var(--muted) 55%, transparent)"
-                  nodeColor={(node) =>
-                    node.type === "note"
-                      ? "var(--muted-foreground)"
-                      : (node.data as StepData)?.kind === "trigger"
-                        ? "var(--primary)"
-                        : "var(--border)"
-                  }
                 />
               </ReactFlow>
             </div>
@@ -1597,15 +1560,107 @@ export function AutomationEditorPage() {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={newFolderOpen} onOpenChange={setNewFolderOpen}>
+          <DialogContent className="sm:max-w-sm">
+            <DialogHeader>
+              <DialogTitle>Nueva carpeta</DialogTitle>
+              <DialogDescription>
+                Agrupa automatizaciones relacionadas para encontrarlas fácil.
+              </DialogDescription>
+            </DialogHeader>
+            <Input
+              autoFocus
+              value={newFolderName}
+              onChange={(event) => setNewFolderName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && newFolderName.trim()) {
+                  event.preventDefault();
+                  const name = newFolderName.trim();
+                  setFolderOptions((current) => [...new Set([...current, name])]);
+                  setFolder(name);
+                  setNewFolderOpen(false);
+                  setSettingsOpen(true);
+                }
+              }}
+              placeholder="p. ej. Bienvenida, Postventa…"
+            />
+            <DialogFooter>
+              <Button
+                variant="outline"
+                onClick={() => setNewFolderOpen(false)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                disabled={!newFolderName.trim()}
+                onClick={() => {
+                  const name = newFolderName.trim();
+                  setFolderOptions((current) => [...new Set([...current, name])]);
+                  setFolder(name);
+                  setNewFolderOpen(false);
+                  setSettingsOpen(true);
+                }}
+              >
+                Crear carpeta
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Ajustes del flujo</DialogTitle>
             <DialogDescription>
-              Configuración global del envío. Aplica a todos los pasos de este
-              flujo.
+              Carpeta y configuración global del envío. Aplica a todos los pasos de
+              este flujo.
             </DialogDescription>
           </DialogHeader>
+          <div className="grid gap-2">
+            <Label htmlFor="flow-folder">Carpeta</Label>
+        <Select
+          items={[
+            { value: "__none__", label: "Sin carpeta" },
+            ...[...new Set([...folderOptions, folder].filter(Boolean))].map(
+              (option) => ({ value: option, label: option }),
+            ),
+            { value: "__new__", label: "＋ Nueva carpeta…" },
+          ]}
+          value={folder || "__none__"}
+          onValueChange={(value) => {
+            if (value === "__new__") {
+              setNewFolderName("");
+              setSettingsOpen(false);
+              setNewFolderOpen(true);
+              return;
+            }
+            setFolder(value === "__none__" ? "" : (value as string));
+          }}
+        >
+          <SelectTrigger
+            id="flow-folder"
+            aria-label="Carpeta para organizar el flujo"
+            title="Carpeta: agrupa este flujo con otros en la lista de automatizaciones"
+            className="w-full"
+          >
+            <SelectValue placeholder="Sin carpeta" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__none__">Sin carpeta</SelectItem>
+            {[...new Set([...folderOptions, folder].filter(Boolean))].map(
+              (option) => (
+                <SelectItem key={option} value={option}>
+                  {option}
+                </SelectItem>
+              ),
+            )}
+            <SelectItem value="__new__">＋ Nueva carpeta…</SelectItem>
+          </SelectContent>
+        </Select>
+            <p className="text-xs text-muted-foreground">
+              Agrupa este flujo con otros en la lista de automatizaciones.
+            </p>
+          </div>
           <div className="grid gap-2">
             <Label htmlFor="flow-from-domain">Dominio de envío (correos)</Label>
             {emailDomains.filter((d) => d.status === "VERIFIED").length === 0 ? (
@@ -1641,6 +1696,27 @@ export function AutomationEditorPage() {
               </Select>
             )}
           </div>
+          {ENABLED_CHANNELS.includes("whatsapp") && (
+            <div className="grid gap-2">
+              <Label htmlFor="flow-whatsapp-from">
+                Número de WhatsApp remitente
+              </Label>
+              <Input
+                id="flow-whatsapp-from"
+                value={flowSettings.whatsapp_from}
+                onChange={(event) =>
+                  setFlowSettings((current) => ({
+                    ...current,
+                    whatsapp_from: event.target.value,
+                  }))
+                }
+                placeholder="+58 412 555 1234"
+              />
+              <p className="text-xs text-muted-foreground">
+                Se usa como remitente de los pasos "Enviar WhatsApp".
+              </p>
+            </div>
+          )}
           <div className="grid gap-3 rounded-lg border p-3">
             <div className="flex items-center gap-2">
               <Sparkles className="size-4 text-primary" aria-hidden="true" />
@@ -1858,7 +1934,35 @@ function StepConfig({
 
       {(data.kind === "send_whatsapp" ||
         data.kind === "send_instagram" ||
-        data.kind === "send_messenger") && (
+        data.kind === "send_messenger") &&
+        isChannelStepEnabled(data.kind) && (
+          <div className="grid gap-2">
+            <Label htmlFor="cfg-message">
+              {data.kind === "send_whatsapp"
+                ? "Mensaje de WhatsApp"
+                : data.kind === "send_instagram"
+                  ? "Mensaje de Instagram"
+                  : "Mensaje de Messenger"}
+            </Label>
+            <VariableTextarea
+              id="cfg-message"
+              value={data.message ?? ""}
+              onChange={(value) => onChange({ message: value })}
+              variables={variables}
+              placeholder="¡Hola {{nombre}}! Tu paquete {{tracking}} va en camino."
+            />
+            <VariableHint />
+            <TestSendRow
+              channel={data.kind}
+              build={() => ({ message: data.message ?? "" })}
+            />
+          </div>
+        )}
+
+      {(data.kind === "send_whatsapp" ||
+        data.kind === "send_instagram" ||
+        data.kind === "send_messenger") &&
+        !isChannelStepEnabled(data.kind) && (
         <Alert>
           <AlertDescription>
             Canal no disponible: solo correo. Este paso se omite al ejecutar el
@@ -2350,7 +2454,11 @@ function StepConfig({
   );
 }
 
-type TestChannel = "send_email";
+type TestChannel =
+  | "send_email"
+  | "send_whatsapp"
+  | "send_instagram"
+  | "send_messenger";
 
 // Envío de prueba desde la configuración de un paso de mensajería/correo.
 function TestSendRow({

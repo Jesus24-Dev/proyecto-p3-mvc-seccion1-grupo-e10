@@ -21,6 +21,25 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+export type ChannelId = "email" | "whatsapp" | "instagram" | "messenger";
+
+// Canales de mensajería habilitados. Para reactivar uno, agrégalo aquí (y en
+// ENABLED_CHANNELS del backend: backend/src/features/Automations/engine/channels.ts).
+// WhatsApp, Instagram y Messenger desactivados: requieren la API de Meta.
+export const ENABLED_CHANNELS: readonly ChannelId[] = ["email"];
+
+const CHANNEL_STEP_KIND = {
+  email: "send_email",
+  whatsapp: "send_whatsapp",
+  instagram: "send_instagram",
+  messenger: "send_messenger",
+} as const satisfies Record<ChannelId, string>;
+
+/** Indica si el paso de mensajería pertenece a un canal habilitado. */
+export function isChannelStepEnabled(kind: string): boolean {
+  return ENABLED_CHANNELS.some((channel) => CHANNEL_STEP_KIND[channel] === kind);
+}
+
 export type StepKind =
   | "trigger"
   | "wait"
@@ -45,7 +64,7 @@ export type StepData = {
   /** wait */
   amount?: number;
   unit?: "minutes" | "hours" | "days";
-  /** send_whatsapp */
+  /** send_whatsapp / send_instagram / send_messenger */
   message?: string;
   /** send_email */
   subject?: string;
@@ -313,6 +332,13 @@ type StepMeta = {
   summary: (data: StepData) => string;
 };
 
+function messageSummary(kind: StepKind, data: StepData): string {
+  if (!isChannelStepEnabled(kind)) {
+    return "Canal no disponible: solo correo";
+  }
+  return data.message ? `"${data.message.slice(0, 42)}…"` : "Escribe el mensaje";
+}
+
 export const STEP_META: Record<StepKind, StepMeta> = {
   trigger: {
     label: "Disparador",
@@ -331,21 +357,28 @@ export const STEP_META: Record<StepKind, StepMeta> = {
       return `${data.amount ?? 1} ${unit}`;
     },
   },
-  // Canales retirados: solo se conservan para mostrar flujos antiguos.
+  // Mensajería no habilitada (ver ENABLED_CHANNELS): se conserva para mostrar
+  // flujos antiguos y para reactivar el canal con un solo cambio.
   send_whatsapp: {
-    label: "WhatsApp (no disponible)",
+    label: isChannelStepEnabled("send_whatsapp")
+      ? "Enviar WhatsApp"
+      : "WhatsApp (no disponible)",
     icon: MessageCircle,
-    summary: () => "Canal no disponible: solo correo",
+    summary: (data) => messageSummary("send_whatsapp", data),
   },
   send_instagram: {
-    label: "Instagram (no disponible)",
+    label: isChannelStepEnabled("send_instagram")
+      ? "Enviar Instagram DM"
+      : "Instagram (no disponible)",
     icon: Camera,
-    summary: () => "Canal no disponible: solo correo",
+    summary: (data) => messageSummary("send_instagram", data),
   },
   send_messenger: {
-    label: "Messenger (no disponible)",
+    label: isChannelStepEnabled("send_messenger")
+      ? "Enviar Messenger"
+      : "Messenger (no disponible)",
     icon: MessagesSquare,
-    summary: () => "Canal no disponible: solo correo",
+    summary: (data) => messageSummary("send_messenger", data),
   },
   send_email: {
     label: "Enviar email",
@@ -457,6 +490,18 @@ export function stepWarning(data: StepData): string | null {
       return data.amount && data.amount > 0
         ? null
         : "Define una espera mayor que cero.";
+    case "send_whatsapp":
+      return !isChannelStepEnabled(data.kind) || data.message?.trim()
+        ? null
+        : "Escribe el mensaje de WhatsApp.";
+    case "send_instagram":
+      return !isChannelStepEnabled(data.kind) || data.message?.trim()
+        ? null
+        : "Escribe el mensaje de Instagram.";
+    case "send_messenger":
+      return !isChannelStepEnabled(data.kind) || data.message?.trim()
+        ? null
+        : "Escribe el mensaje de Messenger.";
     case "send_email":
       if (data.email_mode === "template") {
         return data.template_id ? null : "Elige una plantilla de correo.";
@@ -493,8 +538,12 @@ export function stepWarning(data: StepData): string | null {
   }
 }
 
-export const ADDABLE_STEPS: StepKind[] = [
+// Los pasos de mensajería solo se ofrecen si su canal está habilitado.
+const ALL_ADDABLE_STEPS: StepKind[] = [
   "wait",
+  "send_whatsapp",
+  "send_instagram",
+  "send_messenger",
   "send_email",
   "add_tag",
   "remove_tag",
@@ -506,6 +555,16 @@ export const ADDABLE_STEPS: StepKind[] = [
   "condition",
   "switch",
 ];
+
+const MESSAGING_STEPS: StepKind[] = [
+  "send_whatsapp",
+  "send_instagram",
+  "send_messenger",
+];
+
+export const ADDABLE_STEPS: StepKind[] = ALL_ADDABLE_STEPS.filter(
+  (kind) => !MESSAGING_STEPS.includes(kind) || isChannelStepEnabled(kind),
+);
 
 export function defaultDataFor(kind: StepKind): StepData {
   switch (kind) {

@@ -1,5 +1,7 @@
-// Proveedor de correo para el paso "enviar email". La interfaz permite
-// sustituir el proveedor (p. ej. en pruebas) sin tocar el motor.
+// Proveedor de mensajería de los pasos de envío. Hoy solo el correo tiene
+// integración real (Resend); WhatsApp, Instagram y Messenger se rechazan con
+// NoProviderError hasta conectar la API de Meta. La interfaz permite sustituir
+// el proveedor (p. ej. en pruebas) sin tocar el motor.
 
 import { getSupportEmail, sendEmail } from "../../../shared/mailer.js";
 import {
@@ -15,8 +17,12 @@ export class NoProviderError extends Error {
   }
 }
 
-// Solo se admite correo (sin WhatsApp/Instagram/Messenger).
-export type Channel = "send_email";
+// Canales soportados por el proveedor (cuáles están habilitados: ./channels.ts).
+export type Channel =
+  | "send_whatsapp"
+  | "send_instagram"
+  | "send_messenger"
+  | "send_email";
 
 export interface MessageProvider {
   send(input: {
@@ -63,7 +69,7 @@ class DefaultProvider implements MessageProvider {
         });
     const result = await sendEmail({ to, subject: finalSubject, html });
     if (!result.sent) {
-      throw new Error("Resend rechazó el envío del correo.");
+      throw new Error(result.error ?? "Resend rechazó el envío del correo.");
     }
     return {
       detail: result.simulated

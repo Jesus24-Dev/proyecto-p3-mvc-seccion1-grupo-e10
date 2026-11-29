@@ -1,3 +1,4 @@
+import { ALL_CHANNEL_STEP_KINDS, isChannelStepEnabled } from "./engine/channels.js";
 import { z } from "zod";
 
 // La definición guarda el lienzo del editor visual (nodos + conexiones,
@@ -36,7 +37,9 @@ export type CreateAutomationBody = z.infer<
 // para probar un mensaje real (o simulado) contra una dirección/número.
 export const TestSendSchema = z.object({
   body: z.object({
-    channel: z.literal("send_email"),
+    channel: z
+      .enum(ALL_CHANNEL_STEP_KINDS)
+      .refine(isChannelStepEnabled, { message: "Canal no disponible: solo correo." }),
     to: z.string().min(1, { message: "Indica el destinatario de la prueba." }),
     subject: z.optional(z.string()),
     // Texto plano del cuerpo del mensaje.

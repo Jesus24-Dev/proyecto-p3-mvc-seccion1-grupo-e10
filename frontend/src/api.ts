@@ -615,7 +615,11 @@ export const automationsApi = {
     request<ContactRun[]>(`/automations/contact/${contactId}/runs`),
   // Envío de prueba de correo (editor de flujos o constructor de plantillas).
   testSend: (payload: {
-    channel: "send_email";
+    channel:
+      | "send_email"
+      | "send_whatsapp"
+      | "send_instagram"
+      | "send_messenger";
     to: string;
     subject?: string;
     message?: string;

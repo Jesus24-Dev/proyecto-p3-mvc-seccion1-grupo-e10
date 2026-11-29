@@ -8,7 +8,7 @@ const DefinitionSchema = z.object({
   edges: z.array(z.record(z.string(), z.unknown())),
   // Variables personalizadas del flujo (insertables como {{token}}).
   variables: z.optional(z.array(z.string())),
-  // Ajustes globales del flujo (p. ej. dominio de envío, número de WhatsApp).
+  // Ajustes globales del flujo (p. ej. dominio de envío).
   settings: z.optional(z.record(z.string(), z.unknown())),
 });
 
@@ -36,15 +36,10 @@ export type CreateAutomationBody = z.infer<
 // para probar un mensaje real (o simulado) contra una dirección/número.
 export const TestSendSchema = z.object({
   body: z.object({
-    channel: z.enum([
-      "send_email",
-      "send_whatsapp",
-      "send_instagram",
-      "send_messenger",
-    ]),
+    channel: z.literal("send_email"),
     to: z.string().min(1, { message: "Indica el destinatario de la prueba." }),
     subject: z.optional(z.string()),
-    // Texto plano (mensajería) o cuerpo del mensaje.
+    // Texto plano del cuerpo del mensaje.
     message: z.optional(z.string()),
     // HTML ya renderizado (constructor de correos); tiene prioridad para email.
     html: z.optional(z.string()),

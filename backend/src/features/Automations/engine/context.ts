@@ -1,4 +1,5 @@
 import type { AutomationRunRepository } from "../automation.run.repository.js";
+import { escapeHtml } from "../../../shared/emailLayout.js";
 import type { EngineContext } from "./types.js";
 
 // Contexto vacío (p. ej. un webhook anónimo sin contacto asociado).
@@ -60,8 +61,13 @@ export async function buildContext(
 
 // Reemplaza {{token}} por su valor en el contexto (mismo patrón que el
 // editor). Los tokens desconocidos se sustituyen por cadena vacía.
-export function interpolate(text: string, ctx: EngineContext): string {
+export function interpolate(
+  text: string,
+  ctx: EngineContext,
+  options?: { escapeHtml?: boolean },
+): string {
   return text.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_match, token: string) => {
-    return ctx.vars[token] ?? "";
+    const value = ctx.vars[token] ?? "";
+    return options?.escapeHtml ? escapeHtml(value) : value;
   });
 }

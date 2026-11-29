@@ -22,6 +22,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useActiveAgency } from "@/context/AgencyContext";
 import { useMutationHandler, usePageData } from "@/hooks/usePageData";
 import { AI_BUTTON_CLASS, cn } from "@/lib/utils";
+import { renderEmailLayout } from "@/lib/emailLayout";
 
 // Valores de ejemplo para previsualizar las variables del correo.
 const SAMPLE_VALUES: Record<string, string> = {
@@ -51,6 +52,21 @@ function renderPreview(text: string): string {
   return text.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_match, token: string) =>
     SAMPLE_VALUES[token] ?? `{{${token}}}`,
   );
+}
+
+/**
+ * HTML final del correo: el mismo diseño que usa el servidor al enviar. Los
+ * correos del constructor de bloques ya traen su diseño y no se envuelven.
+ */
+function renderFinalHtml(subject: string, body: string): string {
+  const html = renderPreview(toBodyHtml(body));
+  if (isBlockEmail(body)) {
+    return html;
+  }
+  return renderEmailLayout({
+    preheader: renderPreview(subject),
+    bodyHtml: html,
+  });
 }
 
 export function EmailTemplateEditorPage() {
@@ -106,7 +122,7 @@ export function EmailTemplateEditorPage() {
         channel: "send_email",
         to: testTo.trim(),
         subject: renderPreview(form.subject) || "Prueba de Dr Logistics",
-        html: renderPreview(toBodyHtml(form.body)),
+        html: renderFinalHtml(form.subject, form.body),
       });
       toast.success(result.simulated ? "Prueba simulada" : "Prueba enviada", {
         description: result.detail,
@@ -374,22 +390,15 @@ export function EmailTemplateEditorPage() {
                       <p className="font-medium">
                         {renderPreview(form.subject) || "Sin asunto"}
                       </p>
-                      <div
-                        className={cn(
-                          "border-t pt-2 text-muted-foreground",
-                          "[&_h1]:mb-2 [&_h1]:text-xl [&_h1]:font-semibold [&_h1]:text-foreground",
-                          "[&_h2]:mb-1.5 [&_h2]:text-lg [&_h2]:font-medium [&_h2]:text-foreground",
-                          "[&_p]:my-2 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5",
-                          "[&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5",
-                          "[&_a]:font-medium [&_a]:text-primary [&_a]:underline",
-                          "[&_blockquote]:border-l [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:italic",
-                          "[&_img]:my-2 [&_img]:max-w-full [&_img]:rounded-md",
-                        )}
-                        dangerouslySetInnerHTML={{
-                          __html:
-                            renderPreview(toBodyHtml(form.body)) ||
-                            "Sin contenido",
-                        }}
+                      <iframe
+                        title="Vista previa del correo"
+                        sandbox=""
+                        className="h-[520px] w-full rounded-md border bg-white"
+                        srcDoc={
+                          form.body
+                            ? renderFinalHtml(form.subject, form.body)
+                            : renderEmailLayout({ bodyHtml: "<p>Sin contenido</p>" })
+                        }
                       />
                     </div>
                   </div>

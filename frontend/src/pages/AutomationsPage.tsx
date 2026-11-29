@@ -280,7 +280,7 @@ export function AutomationsPage() {
     <>
       <PageHeader
         title="Automatizaciones"
-        description="Flujos que reaccionan a eventos de la red: esperas, mensajes de WhatsApp, correos y etiquetas."
+        description="Flujos que reaccionan a eventos de la red: esperas, correos y etiquetas."
       >
         <Button variant="outline" onClick={() => setFolderDialogOpen(true)}>
           <FolderPlus data-icon="inline-start" aria-hidden="true" />

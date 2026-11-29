@@ -331,23 +331,21 @@ export const STEP_META: Record<StepKind, StepMeta> = {
       return `${data.amount ?? 1} ${unit}`;
     },
   },
+  // Canales retirados: solo se conservan para mostrar flujos antiguos.
   send_whatsapp: {
-    label: "Enviar WhatsApp",
+    label: "WhatsApp (no disponible)",
     icon: MessageCircle,
-    summary: (data) =>
-      data.message ? `"${data.message.slice(0, 42)}…"` : "Escribe el mensaje",
+    summary: () => "Canal no disponible: solo correo",
   },
   send_instagram: {
-    label: "Enviar Instagram DM",
+    label: "Instagram (no disponible)",
     icon: Camera,
-    summary: (data) =>
-      data.message ? `"${data.message.slice(0, 42)}…"` : "Escribe el mensaje",
+    summary: () => "Canal no disponible: solo correo",
   },
   send_messenger: {
-    label: "Enviar Messenger",
+    label: "Messenger (no disponible)",
     icon: MessagesSquare,
-    summary: (data) =>
-      data.message ? `"${data.message.slice(0, 42)}…"` : "Escribe el mensaje",
+    summary: () => "Canal no disponible: solo correo",
   },
   send_email: {
     label: "Enviar email",
@@ -459,12 +457,6 @@ export function stepWarning(data: StepData): string | null {
       return data.amount && data.amount > 0
         ? null
         : "Define una espera mayor que cero.";
-    case "send_whatsapp":
-      return data.message?.trim() ? null : "Escribe el mensaje de WhatsApp.";
-    case "send_instagram":
-      return data.message?.trim() ? null : "Escribe el mensaje de Instagram.";
-    case "send_messenger":
-      return data.message?.trim() ? null : "Escribe el mensaje de Messenger.";
     case "send_email":
       if (data.email_mode === "template") {
         return data.template_id ? null : "Elige una plantilla de correo.";
@@ -503,9 +495,6 @@ export function stepWarning(data: StepData): string | null {
 
 export const ADDABLE_STEPS: StepKind[] = [
   "wait",
-  "send_whatsapp",
-  "send_instagram",
-  "send_messenger",
   "send_email",
   "add_tag",
   "remove_tag",

@@ -1,11 +1,36 @@
 import { prisma } from "../../database/prisma";
 import { automationSeedData } from "../../database/seeders/fixtures.js";
 import type { Prisma } from "../../generated/prisma/client";
+import { defaultEmailTemplates } from "../EmailTemplates/emailTemplate.defaults.js";
+
+// Aviso de entrega: usa el contenido de la plantilla "Paquete entregado".
+const deliveredTemplate = defaultEmailTemplates.find(
+  (template) => template.name === "Paquete entregado",
+)!;
+const extraAutomationSeedData = [
+  {
+    name: "Aviso de paquete entregado",
+    description:
+      "Cuando se entrega un paquete, envía al cliente el correo de confirmación y lo etiqueta.",
+    is_active: true,
+    definition: {
+      nodes: [
+        { id: "n1", type: "step", position: { x: 320, y: 40 }, data: { kind: "trigger", trigger: "package_delivered" } },
+        { id: "n2", type: "step", position: { x: 320, y: 200 }, data: { kind: "send_email", email_mode: "custom", subject: deliveredTemplate.subject, body: deliveredTemplate.body } },
+        { id: "n3", type: "step", position: { x: 320, y: 360 }, data: { kind: "add_tag", tag: "entregado" } },
+      ],
+      edges: [
+        { id: "e1", source: "n1", target: "n2" },
+        { id: "e2", source: "n2", target: "n3" },
+      ],
+    },
+  },
+];
 
 export async function seedAutomations() {
   const seededAutomations = [];
 
-  for (const automation of automationSeedData) {
+  for (const automation of [...automationSeedData, ...extraAutomationSeedData]) {
     const existing = await prisma.automations.findFirst({
       where: { name: automation.name },
       select: { id: true, name: true, definition: true },

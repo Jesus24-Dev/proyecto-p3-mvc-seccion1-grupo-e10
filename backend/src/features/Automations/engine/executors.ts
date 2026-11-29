@@ -1,6 +1,6 @@
 import type { AutomationRunRepository } from "../automation.run.repository.js";
 import { interpolate } from "./context.js";
-import { getMessageProvider, NoProviderError, type Channel } from "./providers.js";
+import { getMessageProvider } from "./providers.js";
 import { generateAiText } from "./aiText.js";
 import { notify } from "../../Notifications/notification.helper.js";
 import type { EngineContext, ExecResult, StepData } from "./types.js";
@@ -217,35 +217,47 @@ export async function executeNode(
       return { result: "OK", detail: "Nota creada en la ficha", branchId: "out" };
     }
 
+    // Canales retirados: los flujos antiguos siguen cargando, pero el paso se omite.
     case "send_whatsapp":
     case "send_instagram":
     case "send_messenger":
+      return {
+        result: "INFO",
+        detail: "Canal no disponible: solo correo",
+        branchId: "out",
+      };
+
     case "send_email": {
-      const channel = data.kind as Channel;
-      const to =
-        channel === "send_email" ? ctx.vars.email : ctx.vars.telefono;
-      const message = interpolate(
-        (channel === "send_email" ? data.body : data.message) ?? "",
-        ctx,
-      );
-      try {
-        const { detail } = await getMessageProvider().send({
-          channel,
-          to: to || "",
-          message,
-          ...(channel === "send_email"
-            ? { subject: interpolate(data.subject ?? "", ctx) }
-            : {}),
-        });
-        return { result: "OK", detail, branchId: "out" };
-      } catch (error) {
-        if (error instanceof NoProviderError) {
+      let rawBody = data.body ?? "";
+      let rawSubject = data.subject ?? "";
+      // Modo plantilla: asunto y cuerpo salen de la plantilla guardada.
+      if (data.email_mode === "template") {
+        const template = data.template_id
+          ? await repo.findEmailTemplate(data.template_id)
+          : null;
+        if (!template) {
           return {
             result: "ERROR",
-            detail: error.message,
+            detail: "La plantilla de correo ya no existe.",
             branchId: "out",
           };
         }
+        rawBody = template.body;
+        rawSubject = template.subject;
+      }
+      // Cuerpo HTML (plantillas): se escapan los valores de las variables.
+      const isHtml = /<[a-z][\s\S]*>/i.test(rawBody);
+      const message = interpolate(rawBody, ctx, { escapeHtml: isHtml });
+      try {
+        const { detail } = await getMessageProvider().send({
+          channel: "send_email",
+          to: ctx.vars.email || "",
+          message,
+          isHtml,
+          subject: interpolate(rawSubject, ctx),
+        });
+        return { result: "OK", detail, branchId: "out" };
+      } catch (error) {
         return {
           result: "ERROR",
           detail:

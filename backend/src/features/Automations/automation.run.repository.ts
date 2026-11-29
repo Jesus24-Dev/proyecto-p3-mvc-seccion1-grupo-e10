@@ -145,6 +145,14 @@ export class AutomationRunRepository {
     });
   }
 
+  // Plantilla de correo (asunto + cuerpo) para los pasos en modo plantilla.
+  async findEmailTemplate(id: string) {
+    return await prisma.email_templates.findUnique({
+      where: { id },
+      select: { subject: true, body: true },
+    });
+  }
+
   // Agrega una etiqueta al contacto (sin duplicar). Devuelve true si cambió.
   async appendTag(contactId: string, tag: string): Promise<boolean> {
     const contact = await prisma.users_information.findUnique({

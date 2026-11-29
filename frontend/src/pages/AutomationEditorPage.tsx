@@ -123,8 +123,8 @@ const WEBHOOK_METHODS = [
 // Catálogo de acciones del panel derecho, agrupado como en un builder real.
 const ACTION_CATALOG: Array<{ group: string; kinds: StepKind[] }> = [
   {
-    group: "Mensajería",
-    kinds: ["send_whatsapp", "send_instagram", "send_messenger", "send_email"],
+    group: "Correo",
+    kinds: ["send_email"],
   },
   {
     group: "Contacto",
@@ -204,18 +204,10 @@ export function AutomationEditorPage() {
   // Ajustes globales del flujo (aplican a todos los pasos).
   const [flowSettings, setFlowSettings] = useState<{
     email_from_domain: string;
-    whatsapp_from: string;
     allow_reentry: boolean;
-    ai_provider: string;
-    ai_model: string;
-    ai_api_key: string;
   }>({
     email_from_domain: "",
-    whatsapp_from: "",
     allow_reentry: false,
-    ai_provider: "openai",
-    ai_model: "",
-    ai_api_key: "",
   });
   // Filtros de las vistas de ejecución: por contacto ("all" = todos) y por
   // rango de fechas (YYYY-MM-DD, vacío = sin límite).
@@ -532,11 +524,7 @@ export function AutomationEditorPage() {
         if (loadedSettings) {
           setFlowSettings({
             email_from_domain: loadedSettings.email_from_domain ?? "",
-            whatsapp_from: loadedSettings.whatsapp_from ?? "",
             allow_reentry: loadedSettings.allow_reentry ?? false,
-            ai_provider: loadedSettings.ai_provider ?? "openai",
-            ai_model: loadedSettings.ai_model ?? "",
-            ai_api_key: loadedSettings.ai_api_key ?? "",
           });
         }
       })
@@ -961,11 +949,7 @@ export function AutomationEditorPage() {
       variables: customVariables,
       settings: {
         email_from_domain: flowSettings.email_from_domain,
-        whatsapp_from: flowSettings.whatsapp_from,
         allow_reentry: flowSettings.allow_reentry,
-        ai_provider: flowSettings.ai_provider,
-        ai_model: flowSettings.ai_model,
-        ai_api_key: flowSettings.ai_api_key,
       },
     };
 
@@ -1589,7 +1573,7 @@ export function AutomationEditorPage() {
               value={aiPrompt}
               onChange={(event) => setAiPrompt(event.target.value)}
               rows={4}
-              placeholder="p. ej. Cuando se registra un contacto, espera 1 día, envíale un WhatsApp de bienvenida y agrégale la etiqueta bienvenida."
+              placeholder="p. ej. Cuando se registra un contacto, espera 1 día, envíale un correo de bienvenida y agrégale la etiqueta bienvenida."
               className="w-full resize-y rounded-lg border border-input bg-transparent px-3 py-2 text-sm leading-relaxed text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             />
           </div>
@@ -1657,97 +1641,16 @@ export function AutomationEditorPage() {
               </Select>
             )}
           </div>
-          <div className="grid gap-2">
-            <Label htmlFor="flow-whatsapp-from">Número de WhatsApp remitente</Label>
-            <Input
-              id="flow-whatsapp-from"
-              value={flowSettings.whatsapp_from}
-              onChange={(event) =>
-                setFlowSettings((current) => ({
-                  ...current,
-                  whatsapp_from: event.target.value,
-                }))
-              }
-              placeholder="+58 412 555 1234"
-            />
-            <p className="text-xs text-muted-foreground">
-              Se usa como remitente de los pasos "Enviar WhatsApp".
-            </p>
-          </div>
           <div className="grid gap-3 rounded-lg border p-3">
             <div className="flex items-center gap-2">
               <Sparkles className="size-4 text-primary" aria-hidden="true" />
               <p className="text-sm font-medium">Inteligencia artificial</p>
             </div>
             <p className="text-xs text-muted-foreground">
-              Proveedor y clave para el paso "Generar con IA". La clave solo se
-              usa para este flujo.
+              El paso "Generar con IA" usa Google Gemini con la clave
+              configurada en el servidor. Si no está configurada, el paso
+              falla y la ejecución lo indica.
             </p>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="grid gap-2">
-                <Label htmlFor="flow-ai-provider">Proveedor</Label>
-                <Select
-                  items={[
-                    { value: "openai", label: "OpenAI" },
-                    { value: "anthropic", label: "Anthropic" },
-                  ]}
-                  value={flowSettings.ai_provider || "openai"}
-                  onValueChange={(value) =>
-                    setFlowSettings((current) => ({
-                      ...current,
-                      ai_provider: value as string,
-                    }))
-                  }
-                >
-                  <SelectTrigger id="flow-ai-provider" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="openai">OpenAI</SelectItem>
-                    <SelectItem value="anthropic">Anthropic</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="flow-ai-model">Modelo</Label>
-                <Input
-                  id="flow-ai-model"
-                  value={flowSettings.ai_model}
-                  onChange={(event) =>
-                    setFlowSettings((current) => ({
-                      ...current,
-                      ai_model: event.target.value,
-                    }))
-                  }
-                  placeholder={
-                    flowSettings.ai_provider === "anthropic"
-                      ? "claude-3-5-haiku-latest"
-                      : "gpt-4o-mini"
-                  }
-                />
-              </div>
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="flow-ai-key">Clave de API</Label>
-              <Input
-                id="flow-ai-key"
-                type="password"
-                autoComplete="off"
-                value={flowSettings.ai_api_key}
-                onChange={(event) =>
-                  setFlowSettings((current) => ({
-                    ...current,
-                    ai_api_key: event.target.value,
-                  }))
-                }
-                placeholder={
-                  flowSettings.ai_provider === "anthropic" ? "sk-ant-…" : "sk-…"
-                }
-              />
-              <p className="text-xs text-muted-foreground">
-                Si la dejas vacía, se usa la clave configurada en el servidor.
-              </p>
-            </div>
           </div>
           <div className="flex items-start justify-between gap-3 rounded-lg border p-3">
             <div className="min-w-0">
@@ -1956,27 +1859,12 @@ function StepConfig({
       {(data.kind === "send_whatsapp" ||
         data.kind === "send_instagram" ||
         data.kind === "send_messenger") && (
-        <div className="grid gap-2">
-          <Label htmlFor="cfg-message">
-            {data.kind === "send_whatsapp"
-              ? "Mensaje de WhatsApp"
-              : data.kind === "send_instagram"
-                ? "Mensaje de Instagram"
-                : "Mensaje de Messenger"}
-          </Label>
-          <VariableTextarea
-            id="cfg-message"
-            value={data.message ?? ""}
-            onChange={(value) => onChange({ message: value })}
-            variables={variables}
-            placeholder="¡Hola {{nombre}}! Tu paquete {{tracking}} va en camino."
-          />
-          <VariableHint />
-          <TestSendRow
-            channel={data.kind}
-            build={() => ({ message: data.message ?? "" })}
-          />
-        </div>
+        <Alert>
+          <AlertDescription>
+            Canal no disponible: solo correo. Este paso se omite al ejecutar el
+            flujo. Elimínalo o reemplázalo por un paso "Enviar email".
+          </AlertDescription>
+        </Alert>
       )}
 
       {data.kind === "send_email" && (
@@ -2462,11 +2350,7 @@ function StepConfig({
   );
 }
 
-type TestChannel =
-  | "send_email"
-  | "send_whatsapp"
-  | "send_instagram"
-  | "send_messenger";
+type TestChannel = "send_email";
 
 // Envío de prueba desde la configuración de un paso de mensajería/correo.
 function TestSendRow({

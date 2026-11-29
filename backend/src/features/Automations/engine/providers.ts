@@ -1,10 +1,12 @@
-// Proveedores de mensajería para los pasos "enviar WhatsApp / Instagram /
-// Messenger / email". Se intenta el envío real; sin un proveedor configurado
-// se lanza NoProviderError y el motor lo registra como error sin cortar el
-// flujo. La interfaz permite conectar un proveedor real (SMTP, WhatsApp API)
-// sin tocar el motor.
+// Proveedor de correo para el paso "enviar email". La interfaz permite
+// sustituir el proveedor (p. ej. en pruebas) sin tocar el motor.
 
-import { sendEmail } from "../../../shared/mailer.js";
+import { getSupportEmail, sendEmail } from "../../../shared/mailer.js";
+import {
+  BRAND_NAME,
+  renderEmailLayout,
+  textToHtml,
+} from "../../../shared/emailLayout.js";
 
 export class NoProviderError extends Error {
   constructor(channel: string) {
@@ -13,11 +15,8 @@ export class NoProviderError extends Error {
   }
 }
 
-export type Channel =
-  | "send_whatsapp"
-  | "send_instagram"
-  | "send_messenger"
-  | "send_email";
+// Solo se admite correo (sin WhatsApp/Instagram/Messenger).
+export type Channel = "send_email";
 
 export interface MessageProvider {
   send(input: {
@@ -25,23 +24,26 @@ export interface MessageProvider {
     to: string;
     subject?: string;
     message: string;
+    /** El mensaje ya es HTML seguro (plantilla); no se escapa. */
+    isHtml?: boolean;
   }): Promise<{ detail: string }>;
 }
 
-// Proveedor por defecto: el correo se envía con Resend (mailer). Los canales
-// de mensajería (WhatsApp/Instagram/Messenger) no tienen integración real, así
-// que se rechazan de forma honesta.
+// Proveedor por defecto: el correo se envía con Resend (mailer) dentro de la
+// plantilla compartida. El texto del mensaje se escapa antes de insertarlo.
 class DefaultProvider implements MessageProvider {
   async send({
     channel,
     to,
     subject,
     message,
+    isHtml,
   }: {
     channel: Channel;
     to: string;
     subject?: string;
     message: string;
+    isHtml?: boolean;
   }): Promise<{ detail: string }> {
     if (channel !== "send_email") {
       throw new NoProviderError(channel);
@@ -49,15 +51,17 @@ class DefaultProvider implements MessageProvider {
     if (!to.trim()) {
       throw new Error("El contacto no tiene un correo para enviarle el email.");
     }
-    const html = `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#111;">${message
-      .split("\n")
-      .map((line) => `<p style="margin:0 0 12px;">${line}</p>`)
-      .join("")}</div>`;
-    const result = await sendEmail({
-      to,
-      subject: subject?.trim() || "Mensaje de Dr Logistics",
-      html,
-    });
+    const finalSubject = subject?.trim() || `Mensaje de ${BRAND_NAME}`;
+    // Los correos armados con el constructor de bloques ya traen su diseño.
+    const isDesigned = isHtml === true && message.includes("<!--dr-blocks:");
+    const html = isDesigned
+      ? message
+      : renderEmailLayout({
+          preheader: finalSubject,
+          bodyHtml: isHtml ? message : textToHtml(message),
+          supportEmail: await getSupportEmail(),
+        });
+    const result = await sendEmail({ to, subject: finalSubject, html });
     if (!result.sent) {
       throw new Error("Resend rechazó el envío del correo.");
     }

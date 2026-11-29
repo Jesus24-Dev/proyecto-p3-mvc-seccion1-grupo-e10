@@ -66,7 +66,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useMutationHandler, usePageData } from "@/hooks/usePageData";
-import { useTableFilters, type TableFiltersConfig } from "@/hooks/useTableFilters";
+import {
+  useTableFilters,
+  type TableFiltersConfig,
+} from "@/hooks/useTableFilters";
+import { TablePagination } from "@/components/shared/TablePagination";
+import { usePagination } from "@/hooks/usePagination";
 import { ariaSort, SortButton, useSortable } from "@/hooks/useSortable";
 import { useActiveAgency } from "@/context/AgencyContext";
 import { PACKAGE_STATUSES, packageStatusLabel } from "@/lib/format";
@@ -287,7 +292,9 @@ export function PackagesPage() {
       return;
     }
     if (!newContact.address.trim() || !newContact.birthday) {
-      setContactError("La dirección y la fecha de nacimiento son obligatorias.");
+      setContactError(
+        "La dirección y la fecha de nacimiento son obligatorias.",
+      );
       return;
     }
     setContactSaving(true);
@@ -422,6 +429,10 @@ export function PackagesPage() {
     contact: (item) => contactLabel(item.contact_id),
     weight: (item) => item.weight_kg,
     status: (item) => packageStatusLabel(item.status),
+  });
+
+  const pagination = usePagination(sortedPackages, {
+    resetKey: `${sortKey}:${direction}`,
   });
 
   const canCreate = contacts.length > 0;
@@ -584,7 +595,9 @@ export function PackagesPage() {
             <EmptyState
               icon={Boxes}
               illustration={filters.isFiltering ? "search" : "box"}
-              title={filters.isFiltering ? "Sin resultados" : "Aún no hay paquetes"}
+              title={
+                filters.isFiltering ? "Sin resultados" : "Aún no hay paquetes"
+              }
               hint={
                 filters.isFiltering
                   ? "Ningún paquete coincide con los filtros."
@@ -602,185 +615,198 @@ export function PackagesPage() {
               }
             />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-14 pl-6">Foto</TableHead>
-                  <TableHead
-                    aria-sort={ariaSort("tracking", sortKey, direction)}
-                  >
-                    <SortButton
-                      label="Rastreo"
-                      columnKey="tracking"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead
-                    aria-sort={ariaSort("description", sortKey, direction)}
-                  >
-                    <SortButton
-                      label="Descripción"
-                      columnKey="description"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead
-                    className="hidden md:table-cell"
-                    aria-sort={ariaSort("contact", sortKey, direction)}
-                  >
-                    <SortButton
-                      label="Destinatario"
-                      columnKey="contact"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead
-                    className="text-right"
-                    aria-sort={ariaSort("weight", sortKey, direction)}
-                  >
-                    <SortButton
-                      label="Peso"
-                      columnKey="weight"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead className="hidden lg:table-cell">Envío</TableHead>
-                  <TableHead aria-sort={ariaSort("status", sortKey, direction)}>
-                    <SortButton
-                      label="Estado"
-                      columnKey="status"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead className="w-24 pr-6 text-right">
-                    Acciones
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sortedPackages.map((item) => {
-                  const contact = contactById.get(item.contact_id);
-                  const order = item.order_id
-                    ? orderById.get(item.order_id)
-                    : null;
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-14 pl-6">Foto</TableHead>
+                    <TableHead
+                      aria-sort={ariaSort("tracking", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Rastreo"
+                        columnKey="tracking"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead
+                      aria-sort={ariaSort("description", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Descripción"
+                        columnKey="description"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead
+                      className="hidden md:table-cell"
+                      aria-sort={ariaSort("contact", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Destinatario"
+                        columnKey="contact"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead
+                      className="text-right"
+                      aria-sort={ariaSort("weight", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Peso"
+                        columnKey="weight"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead className="hidden lg:table-cell">
+                      Envío
+                    </TableHead>
+                    <TableHead
+                      aria-sort={ariaSort("status", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Estado"
+                        columnKey="status"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead className="w-24 pr-6 text-right">
+                      Acciones
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {pagination.rows.map((item) => {
+                    const contact = contactById.get(item.contact_id);
+                    const order = item.order_id
+                      ? orderById.get(item.order_id)
+                      : null;
 
-                  return (
-                    <TableRow key={item.id}>
-                      <TableCell className="pl-6">
-                        {item.image_urls.length > 0 ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setLightbox({ images: item.image_urls, index: 0 })
-                            }
-                            aria-label={`Ampliar fotos de ${item.tracking_code}`}
-                            className="relative block size-10 cursor-zoom-in overflow-hidden rounded-md border outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                          >
-                            <img
-                              src={imageSrc(item.image_urls[0])}
-                              alt={`Foto de ${item.tracking_code}`}
-                              className="size-full object-cover"
-                            />
-                            {item.image_urls.length > 1 && (
-                              <span className="absolute right-0 bottom-0 rounded-tl bg-background/85 px-1 text-[10px] font-medium tabular-nums">
-                                {item.image_urls.length}
-                              </span>
-                            )}
-                          </button>
-                        ) : (
-                          <span
-                            className="flex size-10 items-center justify-center rounded-md border bg-muted text-muted-foreground"
-                            aria-label="Sin foto del paquete"
-                          >
-                            <ImageIcon className="size-4" aria-hidden="true" />
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        <TrackingCode code={item.tracking_code} />
-                      </TableCell>
-                      <TableCell className="max-w-52">
-                        <span className="block truncate font-medium">
-                          {item.description}
-                        </span>
-                      </TableCell>
-                      <TableCell className="hidden md:table-cell">
-                        {contact ? (
-                          <Link
-                            to={`/admin/contacts/${contact.id}`}
-                            className="grid gap-0.5 rounded-sm outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
-                          >
-                            <span className="font-medium underline-offset-4 hover:underline">
-                              {contact.first_name} {contact.last_name}
-                            </span>
-                            <span className="text-xs text-muted-foreground">
-                              {userById.get(contact.user_id)?.email ?? ""}
-                            </span>
-                          </Link>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums whitespace-nowrap">
-                        {item.weight_kg} kg
-                      </TableCell>
-                      <TableCell className="hidden max-w-44 truncate text-muted-foreground lg:table-cell">
-                        {order?.description ?? "Sin envío"}
-                      </TableCell>
-                      <TableCell>
-                        <PackageStatusPill status={item.status} />
-                      </TableCell>
-                      <TableCell className="pr-6 text-right">
-                        <div className="inline-flex gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            nativeButton={false}
-                            aria-label={`Ver recorrido de ${item.tracking_code}`}
-                            title="Ver recorrido"
-                            render={
-                              <Link
-                                to={`/admin/packages/${encodeURIComponent(item.tracking_code)}`}
+                    return (
+                      <TableRow key={item.id}>
+                        <TableCell className="pl-6">
+                          {item.image_urls.length > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setLightbox({
+                                  images: item.image_urls,
+                                  index: 0,
+                                })
+                              }
+                              aria-label={`Ampliar fotos de ${item.tracking_code}`}
+                              className="relative block size-10 cursor-zoom-in overflow-hidden rounded-md border outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                            >
+                              <img
+                                src={imageSrc(item.image_urls[0])}
+                                alt={`Foto de ${item.tracking_code}`}
+                                className="size-full object-cover"
                               />
-                            }
-                          >
-                            <Route aria-hidden="true" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Editar paquete ${item.tracking_code}`}
-                            title="Editar"
-                            onClick={() => openEdit(item)}
-                          >
-                            <Pencil aria-hidden="true" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            aria-label={`Eliminar paquete ${item.tracking_code}`}
-                            onClick={() => setPackageToDelete(item)}
-                          >
-                            <Trash2 aria-hidden="true" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                              {item.image_urls.length > 1 && (
+                                <span className="absolute right-0 bottom-0 rounded-tl bg-background/85 px-1 text-[10px] font-medium tabular-nums">
+                                  {item.image_urls.length}
+                                </span>
+                              )}
+                            </button>
+                          ) : (
+                            <span
+                              className="flex size-10 items-center justify-center rounded-md border bg-muted text-muted-foreground"
+                              aria-label="Sin foto del paquete"
+                            >
+                              <ImageIcon
+                                className="size-4"
+                                aria-hidden="true"
+                              />
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          <TrackingCode code={item.tracking_code} />
+                        </TableCell>
+                        <TableCell className="max-w-52">
+                          <span className="block truncate font-medium">
+                            {item.description}
+                          </span>
+                        </TableCell>
+                        <TableCell className="hidden md:table-cell">
+                          {contact ? (
+                            <Link
+                              to={`/admin/contacts/${contact.id}`}
+                              className="grid gap-0.5 rounded-sm outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
+                            >
+                              <span className="font-medium underline-offset-4 hover:underline">
+                                {contact.first_name} {contact.last_name}
+                              </span>
+                              <span className="text-xs text-muted-foreground">
+                                {userById.get(contact.user_id)?.email ?? ""}
+                              </span>
+                            </Link>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums whitespace-nowrap">
+                          {item.weight_kg} kg
+                        </TableCell>
+                        <TableCell className="hidden max-w-44 truncate text-muted-foreground lg:table-cell">
+                          {order?.description ?? "Sin envío"}
+                        </TableCell>
+                        <TableCell>
+                          <PackageStatusPill status={item.status} />
+                        </TableCell>
+                        <TableCell className="pr-6 text-right">
+                          <div className="inline-flex gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              nativeButton={false}
+                              aria-label={`Ver recorrido de ${item.tracking_code}`}
+                              title="Ver recorrido"
+                              render={
+                                <Link
+                                  to={`/admin/packages/${encodeURIComponent(item.tracking_code)}`}
+                                />
+                              }
+                            >
+                              <Route aria-hidden="true" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Editar paquete ${item.tracking_code}`}
+                              title="Editar"
+                              onClick={() => openEdit(item)}
+                            >
+                              <Pencil aria-hidden="true" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              aria-label={`Eliminar paquete ${item.tracking_code}`}
+                              onClick={() => setPackageToDelete(item)}
+                            >
+                              <Trash2 aria-hidden="true" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+              <TablePagination pagination={pagination} label="paquetes" />
+            </>
           )}
         </CardContent>
       </Card>
@@ -875,7 +901,10 @@ export function PackagesPage() {
                   className="flex size-16 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground aria-disabled:pointer-events-none aria-disabled:opacity-60"
                 >
                   {isUploading ? (
-                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                    <Loader2
+                      className="size-4 animate-spin"
+                      aria-hidden="true"
+                    />
                   ) : (
                     <Plus className="size-4" aria-hidden="true" />
                   )}

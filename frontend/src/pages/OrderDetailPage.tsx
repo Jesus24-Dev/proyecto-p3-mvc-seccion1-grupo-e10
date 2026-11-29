@@ -1,4 +1,6 @@
 import { useMemo } from "react";
+import { TablePagination } from "@/components/shared/TablePagination";
+import { usePagination } from "@/hooks/usePagination";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Boxes, Check } from "lucide-react";
 import { agenciesApi, ordersApi, packagesApi, usersApi } from "@/api";
@@ -62,7 +64,10 @@ function OrderStepper({ status }: { status: TransferStatus }) {
         const isCurrent = index === currentIndex;
         const isLast = index === flow.length - 1;
         return (
-          <li key={step} className={cn("flex items-center", !isLast && "flex-1")}>
+          <li
+            key={step}
+            className={cn("flex items-center", !isLast && "flex-1")}
+          >
             <div className="flex flex-col items-center gap-1.5">
               <span
                 className={cn(
@@ -130,9 +135,8 @@ export function OrderDetailPage() {
     () => packages.filter((item) => item.order_id === orderId),
     [packages, orderId],
   );
-  const client = order
-    ? users.find((user) => user.id === order.user_id)
-    : null;
+  const pagination = usePagination(orderPackages);
+  const client = order ? users.find((user) => user.id === order.user_id) : null;
 
   if (isLoading) {
     return (
@@ -235,39 +239,42 @@ export function OrderDetailPage() {
               Este envío aún no tiene paquetes asignados.
             </p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="pl-6">Rastreo</TableHead>
-                  <TableHead>Descripción</TableHead>
-                  <TableHead className="text-right">Peso</TableHead>
-                  <TableHead className="pr-6">Estado</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {orderPackages.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell className="pl-6">
-                      <Link
-                        to={`/admin/packages/${encodeURIComponent(item.tracking_code)}`}
-                        className="font-mono text-xs font-medium underline-offset-2 hover:text-primary hover:underline"
-                      >
-                        {item.tracking_code}
-                      </Link>
-                    </TableCell>
-                    <TableCell className="max-w-64 truncate">
-                      {item.description}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {item.weight_kg} kg
-                    </TableCell>
-                    <TableCell className="pr-6">
-                      <PackageStatusPill status={item.status} />
-                    </TableCell>
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="pl-6">Rastreo</TableHead>
+                    <TableHead>Descripción</TableHead>
+                    <TableHead className="text-right">Peso</TableHead>
+                    <TableHead className="pr-6">Estado</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {pagination.rows.map((item) => (
+                    <TableRow key={item.id}>
+                      <TableCell className="pl-6">
+                        <Link
+                          to={`/admin/packages/${encodeURIComponent(item.tracking_code)}`}
+                          className="font-mono text-xs font-medium underline-offset-2 hover:text-primary hover:underline"
+                        >
+                          {item.tracking_code}
+                        </Link>
+                      </TableCell>
+                      <TableCell className="max-w-64 truncate">
+                        {item.description}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {item.weight_kg} kg
+                      </TableCell>
+                      <TableCell className="pr-6">
+                        <PackageStatusPill status={item.status} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <TablePagination pagination={pagination} label="paquetes" />
+            </>
           )}
         </CardContent>
       </Card>

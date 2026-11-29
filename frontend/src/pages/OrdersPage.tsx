@@ -56,7 +56,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useMutationHandler, usePageData } from "@/hooks/usePageData";
-import { useTableFilters, type TableFiltersConfig } from "@/hooks/useTableFilters";
+import {
+  useTableFilters,
+  type TableFiltersConfig,
+} from "@/hooks/useTableFilters";
+import { TablePagination } from "@/components/shared/TablePagination";
+import { usePagination } from "@/hooks/usePagination";
 import { ariaSort, SortButton, useSortable } from "@/hooks/useSortable";
 import { useActiveAgency } from "@/context/AgencyContext";
 import {
@@ -219,6 +224,10 @@ export function OrdersPage() {
     status: (order) => orderStatusLabel(order.status),
   });
 
+  const pagination = usePagination(sortedOrders, {
+    resetKey: `${sortKey}:${direction}`,
+  });
+
   // Solo agencias activas para envíos nuevos; al editar se conserva el valor actual.
   const selectableAgencies = useMemo(
     () =>
@@ -243,7 +252,8 @@ export function OrdersPage() {
       ...emptyForm,
       user_id: users[0]?.id ?? "",
       origin_agency_id: activeAgencies[0]?.id ?? "",
-      destination_agency_id: activeAgencies[1]?.id ?? activeAgencies[0]?.id ?? "",
+      destination_agency_id:
+        activeAgencies[1]?.id ?? activeAgencies[0]?.id ?? "",
     });
     setPackageRows([makePackageRow(contacts[0]?.id ?? "")]);
     setFormError(null);
@@ -406,7 +416,9 @@ export function OrdersPage() {
             <EmptyState
               icon={Package}
               illustration={filters.isFiltering ? "search" : "route"}
-              title={filters.isFiltering ? "Sin resultados" : "Aún no hay envíos"}
+              title={
+                filters.isFiltering ? "Sin resultados" : "Aún no hay envíos"
+              }
               hint={
                 filters.isFiltering
                   ? "Ningún envío coincide con los filtros."
@@ -424,147 +436,154 @@ export function OrdersPage() {
               }
             />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead
-                    className="pl-6"
-                    aria-sort={ariaSort("description", sortKey, direction)}
-                  >
-                    <SortButton
-                      label="Envío"
-                      columnKey="description"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead>Ruta</TableHead>
-                  <TableHead className="hidden lg:table-cell">Cliente</TableHead>
-                  <TableHead className="hidden xl:table-cell">
-                    Registrado por
-                  </TableHead>
-                  <TableHead
-                    className="text-right"
-                    aria-sort={ariaSort("amount", sortKey, direction)}
-                  >
-                    <SortButton
-                      label="Monto"
-                      columnKey="amount"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead
-                    className="hidden md:table-cell"
-                    aria-sort={ariaSort("received", sortKey, direction)}
-                  >
-                    <SortButton
-                      label="Recibido"
-                      columnKey="received"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead aria-sort={ariaSort("status", sortKey, direction)}>
-                    <SortButton
-                      label="Estado"
-                      columnKey="status"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead className="w-24 pr-6 text-right">
-                    Acciones
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sortedOrders.map((order) => {
-                  const client = userById.get(order.user_id);
-                  const origin = agencyById.get(order.origin_agency_id);
-                  const destination = agencyById.get(
-                    order.destination_agency_id,
-                  );
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead
+                      className="pl-6"
+                      aria-sort={ariaSort("description", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Envío"
+                        columnKey="description"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead>Ruta</TableHead>
+                    <TableHead className="hidden lg:table-cell">
+                      Cliente
+                    </TableHead>
+                    <TableHead className="hidden xl:table-cell">
+                      Registrado por
+                    </TableHead>
+                    <TableHead
+                      className="text-right"
+                      aria-sort={ariaSort("amount", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Monto"
+                        columnKey="amount"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead
+                      className="hidden md:table-cell"
+                      aria-sort={ariaSort("received", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Recibido"
+                        columnKey="received"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead
+                      aria-sort={ariaSort("status", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Estado"
+                        columnKey="status"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead className="w-24 pr-6 text-right">
+                      Acciones
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {pagination.rows.map((order) => {
+                    const client = userById.get(order.user_id);
+                    const origin = agencyById.get(order.origin_agency_id);
+                    const destination = agencyById.get(
+                      order.destination_agency_id,
+                    );
 
-                  return (
-                    <TableRow key={order.id}>
-                      <TableCell className="max-w-56 pl-6">
-                        <span className="block truncate font-medium">
-                          {order.description}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <span className="flex items-center gap-1.5 whitespace-nowrap">
-                          {origin?.name ?? "—"}
-                          <ArrowRight
-                            className="size-3.5 text-muted-foreground"
-                            aria-hidden="true"
-                          />
-                          {destination?.name ?? "—"}
-                        </span>
-                      </TableCell>
-                      <TableCell className="hidden lg:table-cell">
-                        {recipientLabel(order)}
-                      </TableCell>
-                      <TableCell className="hidden xl:table-cell">
-                        {client?.email ?? "—"}
-                      </TableCell>
-                      <TableCell className="text-right font-medium tabular-nums">
-                        {formatAmount(order.amount)}
-                      </TableCell>
-                      <TableCell className="hidden whitespace-nowrap text-muted-foreground md:table-cell">
-                        {formatDate(order.date_received)}
-                      </TableCell>
-                      <TableCell>
-                        <OrderStatusPill status={order.status} />
-                      </TableCell>
-                      <TableCell className="pr-6 text-right">
-                        <div className="inline-flex gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            nativeButton={false}
-                            aria-label={`Ver envío ${order.description}`}
-                            render={<Link to={`/admin/orders/${order.id}`} />}
-                          >
-                            <Eye aria-hidden="true" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Editar envío ${order.description}`}
-                            onClick={() => openEdit(order)}
-                          >
-                            <Pencil aria-hidden="true" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Compartir envío ${order.description}`}
-                            onClick={() => setOrderToShare(order)}
-                          >
-                            <Share2 aria-hidden="true" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            aria-label={`Eliminar envío ${order.description}`}
-                            onClick={() => setOrderToDelete(order)}
-                          >
-                            <Trash2 aria-hidden="true" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                    return (
+                      <TableRow key={order.id}>
+                        <TableCell className="max-w-56 pl-6">
+                          <span className="block truncate font-medium">
+                            {order.description}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <span className="flex items-center gap-1.5 whitespace-nowrap">
+                            {origin?.name ?? "—"}
+                            <ArrowRight
+                              className="size-3.5 text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                            {destination?.name ?? "—"}
+                          </span>
+                        </TableCell>
+                        <TableCell className="hidden lg:table-cell">
+                          {recipientLabel(order)}
+                        </TableCell>
+                        <TableCell className="hidden xl:table-cell">
+                          {client?.email ?? "—"}
+                        </TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">
+                          {formatAmount(order.amount)}
+                        </TableCell>
+                        <TableCell className="hidden whitespace-nowrap text-muted-foreground md:table-cell">
+                          {formatDate(order.date_received)}
+                        </TableCell>
+                        <TableCell>
+                          <OrderStatusPill status={order.status} />
+                        </TableCell>
+                        <TableCell className="pr-6 text-right">
+                          <div className="inline-flex gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              nativeButton={false}
+                              aria-label={`Ver envío ${order.description}`}
+                              render={<Link to={`/admin/orders/${order.id}`} />}
+                            >
+                              <Eye aria-hidden="true" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Editar envío ${order.description}`}
+                              onClick={() => openEdit(order)}
+                            >
+                              <Pencil aria-hidden="true" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Compartir envío ${order.description}`}
+                              onClick={() => setOrderToShare(order)}
+                            >
+                              <Share2 aria-hidden="true" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              aria-label={`Eliminar envío ${order.description}`}
+                              onClick={() => setOrderToDelete(order)}
+                            >
+                              <Trash2 aria-hidden="true" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+              <TablePagination pagination={pagination} label="envíos" />
+            </>
           )}
         </CardContent>
       </Card>
@@ -576,8 +595,8 @@ export function OrdersPage() {
               {editingOrder ? "Editar envío" : "Registrar envío"}
             </DialogTitle>
             <DialogDescription>
-              Indica quién registra el envío, la ruta entre agencias y los datos de la
-              encomienda.
+              Indica quién registra el envío, la ruta entre agencias y los datos
+              de la encomienda.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="grid gap-4">
@@ -798,7 +817,9 @@ export function OrdersPage() {
                       />
                     </div>
                     <div className="grid gap-2">
-                      <Label htmlFor={`package-weight-${index}`}>Peso (kg)</Label>
+                      <Label htmlFor={`package-weight-${index}`}>
+                        Peso (kg)
+                      </Label>
                       <Input
                         id={`package-weight-${index}`}
                         type="number"

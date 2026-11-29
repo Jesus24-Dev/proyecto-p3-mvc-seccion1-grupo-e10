@@ -1,4 +1,6 @@
 import { useMemo } from "react";
+import { TablePagination } from "@/components/shared/TablePagination";
+import { usePagination } from "@/hooks/usePagination";
 import {
   Bell,
   CheckCheck,
@@ -12,7 +14,10 @@ import { notificationsApi } from "@/api";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { TableFilters } from "@/components/shared/TableFilters";
-import { useTableFilters, type TableFiltersConfig } from "@/hooks/useTableFilters";
+import {
+  useTableFilters,
+  type TableFiltersConfig,
+} from "@/hooks/useTableFilters";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -130,6 +135,7 @@ export function NotificationsPage() {
   );
   const filters = useTableFilters(withLevel, filterConfig);
   const visible = filters.filtered;
+  const pagination = usePagination(visible);
 
   const unread = notifications.filter((n) => !n.read).length;
 
@@ -153,7 +159,11 @@ export function NotificationsPage() {
         title="Notificaciones"
         description="Actividad del equipo: pagos, entregas, cambios de estado y automatizaciones."
       >
-        <Button variant="outline" onClick={() => void markAll()} disabled={unread === 0}>
+        <Button
+          variant="outline"
+          onClick={() => void markAll()}
+          disabled={unread === 0}
+        >
           <CheckCheck data-icon="inline-start" aria-hidden="true" />
           Marcar todas como leídas
         </Button>
@@ -179,7 +189,9 @@ export function NotificationsPage() {
             <EmptyState
               icon={Bell}
               illustration={filters.isFiltering ? "search" : undefined}
-              title={filters.isFiltering ? "Sin resultados" : "Sin notificaciones"}
+              title={
+                filters.isFiltering ? "Sin resultados" : "Sin notificaciones"
+              }
               hint={
                 filters.isFiltering
                   ? "Ninguna notificación coincide con los filtros."
@@ -187,60 +199,63 @@ export function NotificationsPage() {
               }
             />
           ) : (
-            <ul className="divide-y">
-              {visible.map((n) => {
-                const meta = LEVEL_META[n.level];
-                const Icon = meta.icon;
-                return (
-                  <li key={n.id}>
-                    <button
-                      type="button"
-                      onClick={() => n.read || void markOne(n.id)}
-                      className={cn(
-                        "flex w-full items-start gap-3 px-5 py-4 text-left transition-colors hover:bg-muted/50",
-                        !n.read && "bg-primary/5",
-                      )}
-                    >
-                      <span
+            <>
+              <ul className="divide-y">
+                {pagination.rows.map((n) => {
+                  const meta = LEVEL_META[n.level];
+                  const Icon = meta.icon;
+                  return (
+                    <li key={n.id}>
+                      <button
+                        type="button"
+                        onClick={() => n.read || void markOne(n.id)}
                         className={cn(
-                          "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-muted",
-                          meta.iconClass,
+                          "flex w-full items-start gap-3 px-5 py-4 text-left transition-colors hover:bg-muted/50",
+                          !n.read && "bg-primary/5",
                         )}
                       >
-                        <Icon className="size-4.5" aria-hidden="true" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-2">
-                          <span className="font-medium">{n.title}</span>
-                          <span
-                            className={cn(
-                              "rounded-full px-2 py-0.5 text-xs font-medium",
-                              meta.chip,
-                            )}
-                          >
-                            {meta.label}
-                          </span>
-                          {!n.read && (
-                            <span
-                              className="size-2 rounded-full bg-primary"
-                              aria-label="No leída"
-                            />
+                        <span
+                          className={cn(
+                            "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-muted",
+                            meta.iconClass,
                           )}
+                        >
+                          <Icon className="size-4.5" aria-hidden="true" />
                         </span>
-                        {n.body && (
-                          <span className="mt-0.5 block text-sm text-muted-foreground">
-                            {n.body}
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium">{n.title}</span>
+                            <span
+                              className={cn(
+                                "rounded-full px-2 py-0.5 text-xs font-medium",
+                                meta.chip,
+                              )}
+                            >
+                              {meta.label}
+                            </span>
+                            {!n.read && (
+                              <span
+                                className="size-2 rounded-full bg-primary"
+                                aria-label="No leída"
+                              />
+                            )}
                           </span>
-                        )}
-                        <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
-                          {formatDate(n.created_at)}
+                          {n.body && (
+                            <span className="mt-0.5 block text-sm text-muted-foreground">
+                              {n.body}
+                            </span>
+                          )}
+                          <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
+                            {formatDate(n.created_at)}
+                          </span>
                         </span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <TablePagination pagination={pagination} label="notificaciones" />
+            </>
           )}
         </CardContent>
       </Card>

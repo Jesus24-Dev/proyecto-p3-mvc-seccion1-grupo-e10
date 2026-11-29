@@ -15,7 +15,13 @@ import {
   Undo2,
   X,
 } from "lucide-react";
-import { agenciesApi, contactsApi, smartListsApi, tagsApi, usersApi } from "@/api";
+import {
+  agenciesApi,
+  contactsApi,
+  smartListsApi,
+  tagsApi,
+  usersApi,
+} from "@/api";
 import { toast } from "sonner";
 import type {
   SmartListCondition,
@@ -74,7 +80,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useMutationHandler, usePageData } from "@/hooks/usePageData";
-import { useTableFilters, type TableFiltersConfig } from "@/hooks/useTableFilters";
+import {
+  useTableFilters,
+  type TableFiltersConfig,
+} from "@/hooks/useTableFilters";
+import { TablePagination } from "@/components/shared/TablePagination";
+import { usePagination } from "@/hooks/usePagination";
 import { ariaSort, SortButton, useSortable } from "@/hooks/useSortable";
 import { formatDate, toDateInputValue } from "@/lib/format";
 import { nodeChipClass } from "@/lib/automationSteps";
@@ -141,7 +152,9 @@ function contactMatches(
           ? !has(contact.document_id)
           : has(contact.document_id);
       case "address":
-        return c.op === "not_set" ? !has(contact.address) : has(contact.address);
+        return c.op === "not_set"
+          ? !has(contact.address)
+          : has(contact.address);
       case "tag": {
         const hasTag = tags.includes(c.value ?? "");
         return c.op === "not_has" ? !hasTag : hasTag;
@@ -188,7 +201,8 @@ export function ContactsPage() {
   const [listConditions, setListConditions] = useState<SmartListCondition[]>([
     { field: "tag", op: "has", value: "" },
   ]);
-  const activeList = smartLists.find((list) => list.id === activeListId) ?? null;
+  const activeList =
+    smartLists.find((list) => list.id === activeListId) ?? null;
 
   // Etiquetas por contacto en estado local, para agregar/quitar sin recargar.
   const [tagsByContact, setTagsByContact] = useState<Record<string, string[]>>(
@@ -204,9 +218,10 @@ export function ContactsPage() {
   }
 
   const tagNames = useMemo(
-    () => [...new Set(tagCatalog.map((tag) => tag.name))].sort((a, b) =>
-      a.localeCompare(b, "es"),
-    ),
+    () =>
+      [...new Set(tagCatalog.map((tag) => tag.name))].sort((a, b) =>
+        a.localeCompare(b, "es"),
+      ),
     [tagCatalog],
   );
 
@@ -245,10 +260,12 @@ export function ContactsPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   // Contacto por enviar a la papelera (confirm) y por eliminar definitivamente.
-  const [contactToTrash, setContactToTrash] =
-    useState<UserInformation | null>(null);
-  const [contactToPurge, setContactToPurge] =
-    useState<TrashedContact | null>(null);
+  const [contactToTrash, setContactToTrash] = useState<UserInformation | null>(
+    null,
+  );
+  const [contactToPurge, setContactToPurge] = useState<TrashedContact | null>(
+    null,
+  );
   const [notice, setNotice] = useState<{
     text: string;
     tone: "success" | "danger";
@@ -306,14 +323,20 @@ export function ContactsPage() {
           contact.address,
           userById.get(contact.user_id)?.email,
         ].join(" "),
-      date: { label: "Cliente desde", getDate: (contact) => contact.created_at },
+      date: {
+        label: "Cliente desde",
+        getDate: (contact) => contact.created_at,
+      },
       facets: [
         {
           key: "agencia",
           label: "Agencia",
           getValues: (contact) => contact.agency_id ?? "none",
           options: [
-            ...agencies.map((agency) => ({ value: agency.id, label: agency.name })),
+            ...agencies.map((agency) => ({
+              value: agency.id,
+              label: agency.name,
+            })),
             { value: "none", label: "Sin agencia" },
           ],
         },
@@ -340,6 +363,10 @@ export function ContactsPage() {
     owner: (contact) => userById.get(contact.user_id)?.email ?? "",
     address: (contact) => contact.address,
     birthday: (contact) => Date.parse(contact.birthday) || 0,
+  });
+
+  const pagination = usePagination(sortedContacts, {
+    resetKey: `${sortKey}:${direction}`,
   });
 
   function openCreate() {
@@ -474,10 +501,7 @@ export function ContactsPage() {
   }
 
   function addCondition() {
-    setListConditions((current) => [
-      ...current,
-      { field: "email", op: "set" },
-    ]);
+    setListConditions((current) => [...current, { field: "email", op: "set" }]);
   }
 
   function updateCondition(index: number, patch: Partial<SmartListCondition>) {
@@ -586,7 +610,10 @@ export function ContactsPage() {
 
       {/* Listas inteligentes: segmentos guardados por condiciones. */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <ListFilter className="size-4 text-muted-foreground" aria-hidden="true" />
+        <ListFilter
+          className="size-4 text-muted-foreground"
+          aria-hidden="true"
+        />
         <Select
           items={[
             { value: "all", label: "Todos los contactos" },
@@ -648,7 +675,9 @@ export function ContactsPage() {
             <EmptyState
               icon={BookUser}
               illustration={filters.isFiltering ? "search" : "people"}
-              title={filters.isFiltering ? "Sin resultados" : "Aún no hay contactos"}
+              title={
+                filters.isFiltering ? "Sin resultados" : "Aún no hay contactos"
+              }
               hint={
                 filters.isFiltering
                   ? "Ningún contacto coincide con los filtros."
@@ -664,239 +693,258 @@ export function ContactsPage() {
               }
             />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead
-                    className="pl-6"
-                    aria-sort={ariaSort("name", sortKey, direction)}
-                  >
-                    <SortButton
-                      label="Nombre"
-                      columnKey="name"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead aria-sort={ariaSort("owner", sortKey, direction)}>
-                    <SortButton
-                      label="Usuario"
-                      columnKey="owner"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead className="hidden lg:table-cell">Agencia</TableHead>
-                  <TableHead
-                    className="hidden md:table-cell"
-                    aria-sort={ariaSort("address", sortKey, direction)}
-                  >
-                    <SortButton
-                      label="Dirección"
-                      columnKey="address"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead
-                    className="hidden md:table-cell"
-                    aria-sort={ariaSort("birthday", sortKey, direction)}
-                  >
-                    <SortButton
-                      label="Nacimiento"
-                      columnKey="birthday"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead>Etiquetas</TableHead>
-                  <TableHead className="w-36 pr-6 text-right">
-                    Acciones
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sortedContacts.map((contact) => {
-                  const owner = userById.get(contact.user_id);
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead
+                      className="pl-6"
+                      aria-sort={ariaSort("name", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Nombre"
+                        columnKey="name"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead
+                      aria-sort={ariaSort("owner", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Usuario"
+                        columnKey="owner"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead className="hidden lg:table-cell">
+                      Agencia
+                    </TableHead>
+                    <TableHead
+                      className="hidden md:table-cell"
+                      aria-sort={ariaSort("address", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Dirección"
+                        columnKey="address"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead
+                      className="hidden md:table-cell"
+                      aria-sort={ariaSort("birthday", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Nacimiento"
+                        columnKey="birthday"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead>Etiquetas</TableHead>
+                    <TableHead className="w-36 pr-6 text-right">
+                      Acciones
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {pagination.rows.map((contact) => {
+                    const owner = userById.get(contact.user_id);
 
-                  return (
-                    <TableRow key={contact.id}>
-                      <TableCell className="pl-6 font-medium">
-                        <Link
-                          to={`/admin/contacts/${contact.id}`}
-                          className="rounded-sm underline-offset-4 outline-none hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-                        >
-                          {contact.first_name} {contact.last_name}
-                        </Link>
-                      </TableCell>
-                      <TableCell>{owner?.email ?? "—"}</TableCell>
-                      <TableCell className="hidden text-muted-foreground lg:table-cell">
-                        {contact.agency?.name ?? "—"}
-                      </TableCell>
-                      <TableCell className="hidden max-w-64 truncate text-muted-foreground md:table-cell">
-                        {contact.address}
-                      </TableCell>
-                      <TableCell className="hidden whitespace-nowrap text-muted-foreground md:table-cell">
-                        {formatDate(contact.birthday)}
-                      </TableCell>
-                      <TableCell>
-                        {(() => {
-                          const rowTags = tagsByContact[contact.id] ?? [];
-                          const shown = rowTags.slice(0, 2);
-                          const hidden = rowTags.slice(2);
-                          const available = tagNames.filter(
-                            (name) => !rowTags.includes(name),
-                          );
-                          return (
-                            <div className="flex min-w-40 flex-nowrap items-center gap-1">
-                              {shown.map((tag) => (
-                                <span
-                                  key={tag}
-                                  className={cn(
-                                    "inline-flex max-w-28 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
-                                    nodeChipClass(tagColorByName.get(tag)),
-                                  )}
-                                >
-                                  <span className="truncate">#{tag}</span>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      void removeContactTag(contact.id, tag)
-                                    }
-                                    aria-label={`Quitar etiqueta ${tag}`}
-                                    className="-mr-0.5 shrink-0 rounded-full text-muted-foreground transition-colors hover:text-destructive"
+                    return (
+                      <TableRow key={contact.id}>
+                        <TableCell className="pl-6 font-medium">
+                          <Link
+                            to={`/admin/contacts/${contact.id}`}
+                            className="rounded-sm underline-offset-4 outline-none hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                          >
+                            {contact.first_name} {contact.last_name}
+                          </Link>
+                        </TableCell>
+                        <TableCell>{owner?.email ?? "—"}</TableCell>
+                        <TableCell className="hidden text-muted-foreground lg:table-cell">
+                          {contact.agency?.name ?? "—"}
+                        </TableCell>
+                        <TableCell className="hidden max-w-64 truncate text-muted-foreground md:table-cell">
+                          {contact.address}
+                        </TableCell>
+                        <TableCell className="hidden whitespace-nowrap text-muted-foreground md:table-cell">
+                          {formatDate(contact.birthday)}
+                        </TableCell>
+                        <TableCell>
+                          {(() => {
+                            const rowTags = tagsByContact[contact.id] ?? [];
+                            const shown = rowTags.slice(0, 2);
+                            const hidden = rowTags.slice(2);
+                            const available = tagNames.filter(
+                              (name) => !rowTags.includes(name),
+                            );
+                            return (
+                              <div className="flex min-w-40 flex-nowrap items-center gap-1">
+                                {shown.map((tag) => (
+                                  <span
+                                    key={tag}
+                                    className={cn(
+                                      "inline-flex max-w-28 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
+                                      nodeChipClass(tagColorByName.get(tag)),
+                                    )}
                                   >
-                                    <X className="size-3" aria-hidden="true" />
-                                  </button>
-                                </span>
-                              ))}
-                              {hidden.length > 0 && (
+                                    <span className="truncate">#{tag}</span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void removeContactTag(contact.id, tag)
+                                      }
+                                      aria-label={`Quitar etiqueta ${tag}`}
+                                      className="-mr-0.5 shrink-0 rounded-full text-muted-foreground transition-colors hover:text-destructive"
+                                    >
+                                      <X
+                                        className="size-3"
+                                        aria-hidden="true"
+                                      />
+                                    </button>
+                                  </span>
+                                ))}
+                                {hidden.length > 0 && (
+                                  <DropdownMenu>
+                                    <DropdownMenuTrigger
+                                      render={
+                                        <button
+                                          type="button"
+                                          className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/70"
+                                          aria-label={`Ver ${hidden.length} etiquetas más`}
+                                        >
+                                          +{hidden.length}
+                                        </button>
+                                      }
+                                    />
+                                    <DropdownMenuContent align="start">
+                                      {hidden.map((tag) => (
+                                        <DropdownMenuItem
+                                          key={tag}
+                                          onClick={() =>
+                                            void removeContactTag(
+                                              contact.id,
+                                              tag,
+                                            )
+                                          }
+                                        >
+                                          <X
+                                            className="mr-2 size-3.5 text-muted-foreground"
+                                            aria-hidden="true"
+                                          />
+                                          #{tag}
+                                        </DropdownMenuItem>
+                                      ))}
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
+                                )}
                                 <DropdownMenu>
                                   <DropdownMenuTrigger
                                     render={
                                       <button
                                         type="button"
-                                        className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/70"
-                                        aria-label={`Ver ${hidden.length} etiquetas más`}
+                                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-dashed px-2 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+                                        aria-label={`Agregar etiqueta a ${contact.first_name}`}
                                       >
-                                        +{hidden.length}
+                                        <Tag
+                                          className="size-3"
+                                          aria-hidden="true"
+                                        />
+                                        <Plus
+                                          className="size-3"
+                                          aria-hidden="true"
+                                        />
                                       </button>
                                     }
                                   />
                                   <DropdownMenuContent align="start">
-                                    {hidden.map((tag) => (
-                                      <DropdownMenuItem
-                                        key={tag}
-                                        onClick={() =>
-                                          void removeContactTag(contact.id, tag)
-                                        }
-                                      >
-                                        <X
-                                          className="mr-2 size-3.5 text-muted-foreground"
-                                          aria-hidden="true"
-                                        />
-                                        #{tag}
+                                    {available.length === 0 ? (
+                                      <DropdownMenuItem disabled>
+                                        Sin etiquetas disponibles
                                       </DropdownMenuItem>
-                                    ))}
+                                    ) : (
+                                      available.map((name) => (
+                                        <DropdownMenuItem
+                                          key={name}
+                                          onClick={() =>
+                                            void addContactTag(contact.id, name)
+                                          }
+                                        >
+                                          #{name}
+                                        </DropdownMenuItem>
+                                      ))
+                                    )}
                                   </DropdownMenuContent>
                                 </DropdownMenu>
-                              )}
-                              <DropdownMenu>
-                                <DropdownMenuTrigger
-                                  render={
-                                    <button
-                                      type="button"
-                                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-dashed px-2 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
-                                      aria-label={`Agregar etiqueta a ${contact.first_name}`}
-                                    >
-                                      <Tag className="size-3" aria-hidden="true" />
-                                      <Plus className="size-3" aria-hidden="true" />
-                                    </button>
-                                  }
-                                />
-                                <DropdownMenuContent align="start">
-                                  {available.length === 0 ? (
-                                    <DropdownMenuItem disabled>
-                                      Sin etiquetas disponibles
-                                    </DropdownMenuItem>
-                                  ) : (
-                                    available.map((name) => (
-                                      <DropdownMenuItem
-                                        key={name}
-                                        onClick={() =>
-                                          void addContactTag(contact.id, name)
-                                        }
-                                      >
-                                        #{name}
-                                      </DropdownMenuItem>
-                                    ))
-                                  )}
-                                </DropdownMenuContent>
-                              </DropdownMenu>
-                            </div>
-                          );
-                        })()}
-                      </TableCell>
-                      <TableCell className="pr-6 text-right">
-                        <div className="inline-flex gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            nativeButton={false}
-                            aria-label={`Ver ficha de ${contact.first_name} ${contact.last_name}`}
-                            title="Ver ficha"
-                            render={
-                              <Link to={`/admin/contacts/${contact.id}`} />
-                            }
-                          >
-                            <IdCard aria-hidden="true" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            nativeButton={false}
-                            aria-label={`Ver conversaciones de ${contact.first_name} ${contact.last_name}`}
-                            title="Conversaciones"
-                            render={
-                              <Link
-                                to={`/admin/conversations?f_contacto=${contact.id}`}
-                              />
-                            }
-                          >
-                            <MessageCircle aria-hidden="true" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Editar contacto de ${contact.first_name} ${contact.last_name}`}
-                            title="Editar"
-                            onClick={() => openEdit(contact)}
-                          >
-                            <Pencil aria-hidden="true" />
-                          </Button>
-                          {canManageTrash && (
+                              </div>
+                            );
+                          })()}
+                        </TableCell>
+                        <TableCell className="pr-6 text-right">
+                          <div className="inline-flex gap-1">
                             <Button
                               variant="ghost"
                               size="icon-sm"
-                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                              aria-label={`Enviar a la papelera el contacto de ${contact.first_name} ${contact.last_name}`}
-                              title="Enviar a la papelera"
-                              onClick={() => setContactToTrash(contact)}
+                              nativeButton={false}
+                              aria-label={`Ver ficha de ${contact.first_name} ${contact.last_name}`}
+                              title="Ver ficha"
+                              render={
+                                <Link to={`/admin/contacts/${contact.id}`} />
+                              }
                             >
-                              <Trash2 aria-hidden="true" />
+                              <IdCard aria-hidden="true" />
                             </Button>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              nativeButton={false}
+                              aria-label={`Ver conversaciones de ${contact.first_name} ${contact.last_name}`}
+                              title="Conversaciones"
+                              render={
+                                <Link
+                                  to={`/admin/conversations?f_contacto=${contact.id}`}
+                                />
+                              }
+                            >
+                              <MessageCircle aria-hidden="true" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Editar contacto de ${contact.first_name} ${contact.last_name}`}
+                              title="Editar"
+                              onClick={() => openEdit(contact)}
+                            >
+                              <Pencil aria-hidden="true" />
+                            </Button>
+                            {canManageTrash && (
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                aria-label={`Enviar a la papelera el contacto de ${contact.first_name} ${contact.last_name}`}
+                                title="Enviar a la papelera"
+                                onClick={() => setContactToTrash(contact)}
+                              >
+                                <Trash2 aria-hidden="true" />
+                              </Button>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+              <TablePagination pagination={pagination} label="contactos" />
+            </>
           )}
         </CardContent>
       </Card>
@@ -1233,9 +1281,15 @@ export function ContactsPage() {
               {listConditions.map((cond, index) => {
                 const ops = cond.field === "tag" ? TAG_OPS : SET_OPS;
                 return (
-                  <div key={index} className="flex flex-wrap items-center gap-2">
+                  <div
+                    key={index}
+                    className="flex flex-wrap items-center gap-2"
+                  >
                     <Select
-                      items={SMART_FIELDS.map((f) => ({ value: f.value, label: f.label }))}
+                      items={SMART_FIELDS.map((f) => ({
+                        value: f.value,
+                        label: f.label,
+                      }))}
                       value={cond.field}
                       onValueChange={(value) =>
                         updateCondition(index, { field: value as string })
@@ -1253,7 +1307,10 @@ export function ContactsPage() {
                       </SelectContent>
                     </Select>
                     <Select
-                      items={ops.map((o) => ({ value: o.value, label: o.label }))}
+                      items={ops.map((o) => ({
+                        value: o.value,
+                        label: o.label,
+                      }))}
                       value={cond.op}
                       onValueChange={(value) =>
                         updateCondition(index, { op: value as string })
@@ -1273,13 +1330,19 @@ export function ContactsPage() {
                     {cond.field === "tag" &&
                       (tagNames.length > 0 ? (
                         <Select
-                          items={tagNames.map((n) => ({ value: n, label: `#${n}` }))}
+                          items={tagNames.map((n) => ({
+                            value: n,
+                            label: `#${n}`,
+                          }))}
                           value={cond.value ?? ""}
                           onValueChange={(value) =>
                             updateCondition(index, { value: value as string })
                           }
                         >
-                          <SelectTrigger className="h-9 w-36" aria-label="Etiqueta">
+                          <SelectTrigger
+                            className="h-9 w-36"
+                            aria-label="Etiqueta"
+                          >
                             <SelectValue placeholder="Etiqueta" />
                           </SelectTrigger>
                           <SelectContent>
@@ -1295,7 +1358,9 @@ export function ContactsPage() {
                           className="h-9 w-36"
                           value={cond.value ?? ""}
                           onChange={(event) =>
-                            updateCondition(index, { value: event.target.value })
+                            updateCondition(index, {
+                              value: event.target.value,
+                            })
                           }
                           placeholder="etiqueta"
                         />

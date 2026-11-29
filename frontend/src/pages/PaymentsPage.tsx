@@ -1,11 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import {
-  BadgeCheck,
-  Banknote,
-  CircleSlash,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { BadgeCheck, Banknote, CircleSlash, Plus, Trash2 } from "lucide-react";
 import {
   configApi,
   contactsApi,
@@ -58,7 +52,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useMutationHandler, usePageData } from "@/hooks/usePageData";
-import { useTableFilters, type TableFiltersConfig } from "@/hooks/useTableFilters";
+import {
+  useTableFilters,
+  type TableFiltersConfig,
+} from "@/hooks/useTableFilters";
+import { TablePagination } from "@/components/shared/TablePagination";
+import { usePagination } from "@/hooks/usePagination";
 import { ariaSort, SortButton, useSortable } from "@/hooks/useSortable";
 import { formatDate } from "@/lib/format";
 import { formatBs, formatUsd, formatUsdWithBs } from "@/lib/currency";
@@ -70,17 +69,21 @@ import type {
   PaymentStatus,
 } from "@/types";
 
-const STATUS_META: Record<
-  PaymentStatus,
-  { label: string; className: string }
-> = {
-  PENDING: { label: "Pendiente", className: "bg-warning text-warning-foreground" },
-  APPROVED: { label: "Aprobado", className: "bg-success text-success-foreground" },
-  REJECTED: {
-    label: "Rechazado",
-    className: "bg-destructive/10 text-destructive",
-  },
-};
+const STATUS_META: Record<PaymentStatus, { label: string; className: string }> =
+  {
+    PENDING: {
+      label: "Pendiente",
+      className: "bg-warning text-warning-foreground",
+    },
+    APPROVED: {
+      label: "Aprobado",
+      className: "bg-success text-success-foreground",
+    },
+    REJECTED: {
+      label: "Rechazado",
+      className: "bg-destructive/10 text-destructive",
+    },
+  };
 
 const METHOD_META: Record<PaymentMethod, string> = {
   TRANSFER: "Transferencia",
@@ -95,7 +98,8 @@ const KIND_META: Record<PaymentKind, { label: string; className: string }> = {
   },
   COLLECT: {
     label: "Cobro destino",
-    className: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
+    className:
+      "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
   },
 };
 
@@ -236,6 +240,10 @@ export function PaymentsPage() {
     amount: (p) => p.amount,
     paid: (p) => p.paid_at,
     status: (p) => STATUS_META[p.status].label,
+  });
+
+  const pagination = usePagination(sorted, {
+    resetKey: `${sortKey}:${direction}`,
   });
 
   const totals = useMemo(() => {
@@ -408,7 +416,9 @@ export function PaymentsPage() {
             <EmptyState
               icon={Banknote}
               illustration={filters.isFiltering ? "search" : "payment"}
-              title={filters.isFiltering ? "Sin resultados" : "Aún no hay pagos"}
+              title={
+                filters.isFiltering ? "Sin resultados" : "Aún no hay pagos"
+              }
               hint={
                 filters.isFiltering
                   ? "Ningún pago coincide con el filtro."
@@ -424,154 +434,170 @@ export function PaymentsPage() {
               }
             />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead
-                    className="pl-6"
-                    aria-sort={ariaSort("reference", sortKey, direction)}
-                  >
-                    <SortButton
-                      label="Referencia"
-                      columnKey="reference"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead aria-sort={ariaSort("contact", sortKey, direction)}>
-                    <SortButton
-                      label="Cliente"
-                      columnKey="contact"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead
-                    className="hidden md:table-cell"
-                    aria-sort={ariaSort("amount", sortKey, direction)}
-                  >
-                    <SortButton
-                      label="Monto"
-                      columnKey="amount"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead
-                    className="hidden lg:table-cell"
-                    aria-sort={ariaSort("paid", sortKey, direction)}
-                  >
-                    <SortButton
-                      label="Fecha pago"
-                      columnKey="paid"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead aria-sort={ariaSort("status", sortKey, direction)}>
-                    <SortButton
-                      label="Estado"
-                      columnKey="status"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead className="w-40 pr-6 text-right">Acciones</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sorted.map((payment) => {
-                  const meta = STATUS_META[payment.status];
-                  const busy = busyId === payment.id;
-                  return (
-                    <TableRow key={payment.id}>
-                      <TableCell className="pl-6">
-                        <span className="font-mono text-sm">{payment.reference}</span>
-                        <span className="block text-xs text-muted-foreground">
-                          {payment.bank} · {METHOD_META[payment.method]}
-                        </span>
-                      </TableCell>
-                      <TableCell className="font-medium">
-                        <span className="block">{contactName(payment)}</span>
-                        <span className="mt-1 inline-flex items-center gap-1.5">
-                          <Badge className={cn("text-[11px]", KIND_META[payment.kind].className)}>
-                            {KIND_META[payment.kind].label}
-                          </Badge>
-                          {payment.package && (
-                            <span
-                              className="font-mono text-xs text-muted-foreground"
-                              title={payment.package.description}
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead
+                      className="pl-6"
+                      aria-sort={ariaSort("reference", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Referencia"
+                        columnKey="reference"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead
+                      aria-sort={ariaSort("contact", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Cliente"
+                        columnKey="contact"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead
+                      className="hidden md:table-cell"
+                      aria-sort={ariaSort("amount", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Monto"
+                        columnKey="amount"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead
+                      className="hidden lg:table-cell"
+                      aria-sort={ariaSort("paid", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Fecha pago"
+                        columnKey="paid"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead
+                      aria-sort={ariaSort("status", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Estado"
+                        columnKey="status"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead className="w-40 pr-6 text-right">
+                      Acciones
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {pagination.rows.map((payment) => {
+                    const meta = STATUS_META[payment.status];
+                    const busy = busyId === payment.id;
+                    return (
+                      <TableRow key={payment.id}>
+                        <TableCell className="pl-6">
+                          <span className="font-mono text-sm">
+                            {payment.reference}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            {payment.bank} · {METHOD_META[payment.method]}
+                          </span>
+                        </TableCell>
+                        <TableCell className="font-medium">
+                          <span className="block">{contactName(payment)}</span>
+                          <span className="mt-1 inline-flex items-center gap-1.5">
+                            <Badge
+                              className={cn(
+                                "text-[11px]",
+                                KIND_META[payment.kind].className,
+                              )}
                             >
-                              {payment.package.tracking_code}
+                              {KIND_META[payment.kind].label}
+                            </Badge>
+                            {payment.package && (
+                              <span
+                                className="font-mono text-xs text-muted-foreground"
+                                title={payment.package.description}
+                              >
+                                {payment.package.tracking_code}
+                              </span>
+                            )}
+                          </span>
+                        </TableCell>
+                        <TableCell className="hidden tabular-nums md:table-cell">
+                          <span className="block">
+                            {formatUsd(payment.amount)}
+                          </span>
+                          {formatBs(payment.amount, bsRate) && (
+                            <span className="block text-xs text-muted-foreground">
+                              {formatBs(payment.amount, bsRate)}
                             </span>
                           )}
-                        </span>
-                      </TableCell>
-                      <TableCell className="hidden tabular-nums md:table-cell">
-                        <span className="block">
-                          {formatUsd(payment.amount)}
-                        </span>
-                        {formatBs(payment.amount, bsRate) && (
-                          <span className="block text-xs text-muted-foreground">
-                            {formatBs(payment.amount, bsRate)}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="hidden text-muted-foreground tabular-nums lg:table-cell">
-                        {formatDate(payment.paid_at)}
-                      </TableCell>
-                      <TableCell>
-                        <Badge className={meta.className}>{meta.label}</Badge>
-                      </TableCell>
-                      <TableCell className="pr-6">
-                        <div className="flex items-center justify-end gap-1">
-                          {payment.status === "PENDING" && (
-                            <>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                disabled={busy}
-                                aria-label={`Validar pago ${payment.reference}`}
-                                onClick={() => setToValidate(payment)}
-                              >
-                                <BadgeCheck
-                                  data-icon="inline-start"
-                                  aria-hidden="true"
-                                />
-                                Validar
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                disabled={busy}
-                                aria-label={`Rechazar pago ${payment.reference}`}
-                                onClick={() => setToReject(payment)}
-                              >
-                                <CircleSlash aria-hidden="true" />
-                              </Button>
-                            </>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            aria-label={`Eliminar pago ${payment.reference}`}
-                            onClick={() => setToDelete(payment)}
-                          >
-                            <Trash2 aria-hidden="true" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                        </TableCell>
+                        <TableCell className="hidden text-muted-foreground tabular-nums lg:table-cell">
+                          {formatDate(payment.paid_at)}
+                        </TableCell>
+                        <TableCell>
+                          <Badge className={meta.className}>{meta.label}</Badge>
+                        </TableCell>
+                        <TableCell className="pr-6">
+                          <div className="flex items-center justify-end gap-1">
+                            {payment.status === "PENDING" && (
+                              <>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={busy}
+                                  aria-label={`Validar pago ${payment.reference}`}
+                                  onClick={() => setToValidate(payment)}
+                                >
+                                  <BadgeCheck
+                                    data-icon="inline-start"
+                                    aria-hidden="true"
+                                  />
+                                  Validar
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  disabled={busy}
+                                  aria-label={`Rechazar pago ${payment.reference}`}
+                                  onClick={() => setToReject(payment)}
+                                >
+                                  <CircleSlash aria-hidden="true" />
+                                </Button>
+                              </>
+                            )}
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              aria-label={`Eliminar pago ${payment.reference}`}
+                              onClick={() => setToDelete(payment)}
+                            >
+                              <Trash2 aria-hidden="true" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+              <TablePagination pagination={pagination} label="pagos" />
+            </>
           )}
         </CardContent>
       </Card>
@@ -627,9 +653,9 @@ export function PaymentsPage() {
               <div className="grid gap-2">
                 <Label htmlFor="pay-method">Medio de pago</Label>
                 <Select
-                  items={(
-                    Object.keys(METHOD_META) as PaymentMethod[]
-                  ).map((value) => ({ value, label: METHOD_META[value] }))}
+                  items={(Object.keys(METHOD_META) as PaymentMethod[]).map(
+                    (value) => ({ value, label: METHOD_META[value] }),
+                  )}
                   value={form.method}
                   onValueChange={(value) =>
                     setForm((c) => ({ ...c, method: value as PaymentMethod }))
@@ -639,11 +665,13 @@ export function PaymentsPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {(Object.keys(METHOD_META) as PaymentMethod[]).map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {METHOD_META[value]}
-                      </SelectItem>
-                    ))}
+                    {(Object.keys(METHOD_META) as PaymentMethod[]).map(
+                      (value) => (
+                        <SelectItem key={value} value={value}>
+                          {METHOD_META[value]}
+                        </SelectItem>
+                      ),
+                    )}
                   </SelectContent>
                 </Select>
               </div>

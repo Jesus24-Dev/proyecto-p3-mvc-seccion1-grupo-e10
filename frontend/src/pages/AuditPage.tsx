@@ -20,21 +20,53 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { usePageData } from "@/hooks/usePageData";
-import { useTableFilters, type TableFiltersConfig } from "@/hooks/useTableFilters";
+import {
+  useTableFilters,
+  type TableFiltersConfig,
+} from "@/hooks/useTableFilters";
+import { TablePagination } from "@/components/shared/TablePagination";
+import { usePagination } from "@/hooks/usePagination";
 import { ariaSort, SortButton, useSortable } from "@/hooks/useSortable";
 import type { AuditLog } from "@/types";
 
 // Etiqueta y tono legibles para cada acción registrada.
 const ACTION_META: Record<string, { label: string; className: string }> = {
-  "user.create": { label: "Creó usuario", className: "bg-info text-info-foreground" },
-  "user.delete": { label: "Eliminó usuario", className: "bg-destructive/10 text-destructive" },
-  "client.create": { label: "Creó cliente", className: "bg-info text-info-foreground" },
-  "client.delete": { label: "Eliminó cliente", className: "bg-destructive/10 text-destructive" },
-  "package.create": { label: "Registró paquete", className: "bg-info text-info-foreground" },
-  "package.status_change": { label: "Cambió estado", className: "bg-warning text-warning-foreground" },
-  "payment.create": { label: "Registró pago", className: "bg-info text-info-foreground" },
-  "payment.validate": { label: "Validó pago", className: "bg-success text-success-foreground" },
-  "payment.reject": { label: "Rechazó pago", className: "bg-destructive/10 text-destructive" },
+  "user.create": {
+    label: "Creó usuario",
+    className: "bg-info text-info-foreground",
+  },
+  "user.delete": {
+    label: "Eliminó usuario",
+    className: "bg-destructive/10 text-destructive",
+  },
+  "client.create": {
+    label: "Creó cliente",
+    className: "bg-info text-info-foreground",
+  },
+  "client.delete": {
+    label: "Eliminó cliente",
+    className: "bg-destructive/10 text-destructive",
+  },
+  "package.create": {
+    label: "Registró paquete",
+    className: "bg-info text-info-foreground",
+  },
+  "package.status_change": {
+    label: "Cambió estado",
+    className: "bg-warning text-warning-foreground",
+  },
+  "payment.create": {
+    label: "Registró pago",
+    className: "bg-info text-info-foreground",
+  },
+  "payment.validate": {
+    label: "Validó pago",
+    className: "bg-success text-success-foreground",
+  },
+  "payment.reject": {
+    label: "Rechazó pago",
+    className: "bg-destructive/10 text-destructive",
+  },
 };
 
 const ENTITY_LABELS: Record<string, string> = {
@@ -111,6 +143,10 @@ export function AuditPage() {
     action: (log) => actionMeta(log.action).label.toLowerCase(),
   });
 
+  const pagination = usePagination(sorted, {
+    resetKey: `${sortKey}:${direction}`,
+  });
+
   function exportLogs() {
     if (sorted.length === 0) {
       toast.error("No hay registros para exportar.");
@@ -167,7 +203,11 @@ export function AuditPage() {
             <EmptyState
               icon={ScrollText}
               illustration={filters.isFiltering ? "search" : "document"}
-              title={filters.isFiltering ? "Sin resultados" : "Sin registros de auditoría"}
+              title={
+                filters.isFiltering
+                  ? "Sin resultados"
+                  : "Sin registros de auditoría"
+              }
               hint={
                 filters.isFiltering
                   ? "Ninguna acción coincide con el filtro."
@@ -175,66 +215,74 @@ export function AuditPage() {
               }
             />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead
-                    className="pl-6"
-                    aria-sort={ariaSort("date", sortKey, direction)}
-                  >
-                    <SortButton
-                      label="Fecha"
-                      columnKey="date"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead aria-sort={ariaSort("user", sortKey, direction)}>
-                    <SortButton
-                      label="Usuario"
-                      columnKey="user"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead aria-sort={ariaSort("action", sortKey, direction)}>
-                    <SortButton
-                      label="Acción"
-                      columnKey="action"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead className="hidden pr-6 md:table-cell">
-                    Detalle
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sorted.map((log) => {
-                  const meta = actionMeta(log.action);
-                  return (
-                    <TableRow key={log.id}>
-                      <TableCell className="pl-6 whitespace-nowrap text-muted-foreground tabular-nums">
-                        {formatDateTime(log.created_at)}
-                      </TableCell>
-                      <TableCell className="font-medium">
-                        {log.user_email}
-                      </TableCell>
-                      <TableCell>
-                        <Badge className={meta.className}>{meta.label}</Badge>
-                      </TableCell>
-                      <TableCell className="hidden pr-6 text-sm text-muted-foreground md:table-cell">
-                        {log.detail || "—"}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead
+                      className="pl-6"
+                      aria-sort={ariaSort("date", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Fecha"
+                        columnKey="date"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead aria-sort={ariaSort("user", sortKey, direction)}>
+                      <SortButton
+                        label="Usuario"
+                        columnKey="user"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead
+                      aria-sort={ariaSort("action", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Acción"
+                        columnKey="action"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead className="hidden pr-6 md:table-cell">
+                      Detalle
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {pagination.rows.map((log) => {
+                    const meta = actionMeta(log.action);
+                    return (
+                      <TableRow key={log.id}>
+                        <TableCell className="pl-6 whitespace-nowrap text-muted-foreground tabular-nums">
+                          {formatDateTime(log.created_at)}
+                        </TableCell>
+                        <TableCell className="font-medium">
+                          {log.user_email}
+                        </TableCell>
+                        <TableCell>
+                          <Badge className={meta.className}>{meta.label}</Badge>
+                        </TableCell>
+                        <TableCell className="hidden pr-6 text-sm text-muted-foreground md:table-cell">
+                          {log.detail || "—"}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+              <TablePagination
+                pagination={pagination}
+                label="registros de auditoría"
+              />
+            </>
           )}
         </CardContent>
       </Card>

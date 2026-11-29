@@ -56,7 +56,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useMutationHandler, usePageData } from "@/hooks/usePageData";
-import { useTableFilters, type TableFiltersConfig } from "@/hooks/useTableFilters";
+import {
+  useTableFilters,
+  type TableFiltersConfig,
+} from "@/hooks/useTableFilters";
+import { TablePagination } from "@/components/shared/TablePagination";
+import { usePagination } from "@/hooks/usePagination";
 import { ariaSort, SortButton, useSortable } from "@/hooks/useSortable";
 import { roleLabel, roles } from "@/lib/roles";
 import type { User, UserRole } from "@/types";
@@ -96,7 +101,10 @@ export function UsersPage() {
           key: "rol",
           label: "Rol",
           getValues: (user) => user.role,
-          options: roles.map((role) => ({ value: role, label: roleLabel(role) })),
+          options: roles.map((role) => ({
+            value: role,
+            label: roleLabel(role),
+          })),
         },
       ],
     }),
@@ -113,6 +121,10 @@ export function UsersPage() {
   } = useSortable(filteredUsers, {
     email: (user) => user.email,
     role: (user) => roleLabel(user.role),
+  });
+
+  const pagination = usePagination(sortedUsers, {
+    resetKey: `${sortKey}:${direction}`,
   });
 
   function openCreate() {
@@ -218,7 +230,9 @@ export function UsersPage() {
           ) : filteredUsers.length === 0 ? (
             <EmptyState
               icon={Users}
-              title={filters.isFiltering ? "Sin resultados" : "Aún no hay usuarios"}
+              title={
+                filters.isFiltering ? "Sin resultados" : "Aún no hay usuarios"
+              }
               hint={
                 filters.isFiltering
                   ? "Ningún usuario coincide con la búsqueda. Prueba con otro correo o rol."
@@ -234,81 +248,84 @@ export function UsersPage() {
               }
             />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead
-                    className="pl-6"
-                    aria-sort={ariaSort("email", sortKey, direction)}
-                  >
-                    <SortButton
-                      label="Correo"
-                      columnKey="email"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead aria-sort={ariaSort("role", sortKey, direction)}>
-                    <SortButton
-                      label="Rol"
-                      columnKey="role"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead className="hidden md:table-cell">ID</TableHead>
-                  <TableHead className="w-32 pr-6 text-right">
-                    Acciones
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sortedUsers.map((user) => (
-                  <TableRow key={user.id}>
-                    <TableCell className="pl-6 font-medium">
-                      {user.email}
-                    </TableCell>
-                    <TableCell>
-                      <RolePill role={user.role} />
-                    </TableCell>
-                    <TableCell className="hidden max-w-48 truncate font-mono text-xs text-muted-foreground md:table-cell">
-                      {user.id}
-                    </TableCell>
-                    <TableCell className="pr-6 text-right">
-                      <div className="inline-flex gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Accesos a subcuentas de ${user.email}`}
-                          onClick={() => setAccessUser(user)}
-                        >
-                          <Building2 aria-hidden="true" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Editar ${user.email}`}
-                          onClick={() => openEdit(user)}
-                        >
-                          <Pencil aria-hidden="true" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          aria-label={`Eliminar ${user.email}`}
-                          onClick={() => setUserToDelete(user)}
-                        >
-                          <Trash2 aria-hidden="true" />
-                        </Button>
-                      </div>
-                    </TableCell>
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead
+                      className="pl-6"
+                      aria-sort={ariaSort("email", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Correo"
+                        columnKey="email"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead aria-sort={ariaSort("role", sortKey, direction)}>
+                      <SortButton
+                        label="Rol"
+                        columnKey="role"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead className="hidden md:table-cell">ID</TableHead>
+                    <TableHead className="w-32 pr-6 text-right">
+                      Acciones
+                    </TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {pagination.rows.map((user) => (
+                    <TableRow key={user.id}>
+                      <TableCell className="pl-6 font-medium">
+                        {user.email}
+                      </TableCell>
+                      <TableCell>
+                        <RolePill role={user.role} />
+                      </TableCell>
+                      <TableCell className="hidden max-w-48 truncate font-mono text-xs text-muted-foreground md:table-cell">
+                        {user.id}
+                      </TableCell>
+                      <TableCell className="pr-6 text-right">
+                        <div className="inline-flex gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Accesos a subcuentas de ${user.email}`}
+                            onClick={() => setAccessUser(user)}
+                          >
+                            <Building2 aria-hidden="true" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Editar ${user.email}`}
+                            onClick={() => openEdit(user)}
+                          >
+                            <Pencil aria-hidden="true" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            aria-label={`Eliminar ${user.email}`}
+                            onClick={() => setUserToDelete(user)}
+                          >
+                            <Trash2 aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <TablePagination pagination={pagination} label="usuarios" />
+            </>
           )}
         </CardContent>
       </Card>

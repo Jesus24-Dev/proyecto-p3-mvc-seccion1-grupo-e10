@@ -3,7 +3,10 @@ import { Link } from "react-router-dom";
 import { Pencil, Plus, Tag as TagIcon, Trash2 } from "lucide-react";
 import { agenciesApi, tagsApi } from "@/api";
 import { TableFilters } from "@/components/shared/TableFilters";
-import { useTableFilters, type TableFiltersConfig } from "@/hooks/useTableFilters";
+import {
+  useTableFilters,
+  type TableFiltersConfig,
+} from "@/hooks/useTableFilters";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -41,6 +44,8 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useActiveAgency } from "@/context/AgencyContext";
 import { useMutationHandler, usePageData } from "@/hooks/usePageData";
+import { TablePagination } from "@/components/shared/TablePagination";
+import { usePagination } from "@/hooks/usePagination";
 import { ariaSort, SortButton, useSortable } from "@/hooks/useSortable";
 import { NODE_COLORS, nodeChipClass } from "@/lib/automationSteps";
 import { formatDate } from "@/lib/format";
@@ -89,13 +94,15 @@ export function TagsPage() {
           key: "agencia",
           label: "Agencia",
           getValues: (tag) => tag.agency_id,
-          labelOf: (id) => agencies.find((agency) => agency.id === id)?.name ?? "—",
+          labelOf: (id) =>
+            agencies.find((agency) => agency.id === id)?.name ?? "—",
         },
         {
           key: "color",
           label: "Color",
           getValues: (tag) => tag.color || NODE_COLORS[0].id,
-          labelOf: (id) => NODE_COLORS.find((color) => color.id === id)?.label ?? id,
+          labelOf: (id) =>
+            NODE_COLORS.find((color) => color.id === id)?.label ?? id,
         },
       ],
     }),
@@ -112,6 +119,10 @@ export function TagsPage() {
     name: (tag) => tag.name.toLowerCase(),
     created: (tag) => tag.created_at,
     updated: (tag) => tag.updated_at,
+  });
+
+  const pagination = usePagination(sortedTags, {
+    resetKey: `${sortKey}:${direction}`,
   });
 
   function openCreate() {
@@ -244,101 +255,111 @@ export function TagsPage() {
         </Card>
       ) : (
         <>
-        <TableFilters filters={filters} label="etiquetas" />
-        <Card className="py-0">
-          <CardContent className="px-0">
-            {filters.filtered.length === 0 ? (
-              <EmptyState
-                icon={TagIcon}
-                illustration="search"
-                title="Sin resultados"
-                hint="Ninguna etiqueta coincide con los filtros."
-              />
-            ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead
-                    className="pl-6"
-                    aria-sort={ariaSort("name", sortKey, direction)}
-                  >
-                    <SortButton
-                      label="Etiqueta"
-                      columnKey="name"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead
-                    className="hidden sm:table-cell"
-                    aria-sort={ariaSort("created", sortKey, direction)}
-                  >
-                    <SortButton
-                      label="Creada"
-                      columnKey="created"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead
-                    className="hidden sm:table-cell"
-                    aria-sort={ariaSort("updated", sortKey, direction)}
-                  >
-                    <SortButton
-                      label="Actualizada"
-                      columnKey="updated"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead className="pr-6 text-right">Acciones</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sortedTags.map((tag) => (
-                  <TableRow key={tag.id}>
-                    <TableCell className="pl-6">
-                      <Badge className={cn("shrink-0", nodeChipClass(tag.color))}>
-                        #{tag.name}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
-                      {formatDate(tag.created_at)}
-                    </TableCell>
-                    <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
-                      {formatDate(tag.updated_at)}
-                    </TableCell>
-                    <TableCell className="pr-6">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Editar ${tag.name}`}
-                          onClick={() => openEdit(tag)}
+          <TableFilters filters={filters} label="etiquetas" />
+          <Card className="py-0">
+            <CardContent className="px-0">
+              {filters.filtered.length === 0 ? (
+                <EmptyState
+                  icon={TagIcon}
+                  illustration="search"
+                  title="Sin resultados"
+                  hint="Ninguna etiqueta coincide con los filtros."
+                />
+              ) : (
+                <>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead
+                          className="pl-6"
+                          aria-sort={ariaSort("name", sortKey, direction)}
                         >
-                          <Pencil aria-hidden="true" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          aria-label={`Eliminar ${tag.name}`}
-                          onClick={() => setTagToDelete(tag)}
+                          <SortButton
+                            label="Etiqueta"
+                            columnKey="name"
+                            sortKey={sortKey}
+                            direction={direction}
+                            onToggle={toggle}
+                          />
+                        </TableHead>
+                        <TableHead
+                          className="hidden sm:table-cell"
+                          aria-sort={ariaSort("created", sortKey, direction)}
                         >
-                          <Trash2 aria-hidden="true" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            )}
-          </CardContent>
-        </Card>
+                          <SortButton
+                            label="Creada"
+                            columnKey="created"
+                            sortKey={sortKey}
+                            direction={direction}
+                            onToggle={toggle}
+                          />
+                        </TableHead>
+                        <TableHead
+                          className="hidden sm:table-cell"
+                          aria-sort={ariaSort("updated", sortKey, direction)}
+                        >
+                          <SortButton
+                            label="Actualizada"
+                            columnKey="updated"
+                            sortKey={sortKey}
+                            direction={direction}
+                            onToggle={toggle}
+                          />
+                        </TableHead>
+                        <TableHead className="pr-6 text-right">
+                          Acciones
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {pagination.rows.map((tag) => (
+                        <TableRow key={tag.id}>
+                          <TableCell className="pl-6">
+                            <Badge
+                              className={cn(
+                                "shrink-0",
+                                nodeChipClass(tag.color),
+                              )}
+                            >
+                              #{tag.name}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
+                            {formatDate(tag.created_at)}
+                          </TableCell>
+                          <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
+                            {formatDate(tag.updated_at)}
+                          </TableCell>
+                          <TableCell className="pr-6">
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={`Editar ${tag.name}`}
+                                onClick={() => openEdit(tag)}
+                              >
+                                <Pencil aria-hidden="true" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                aria-label={`Eliminar ${tag.name}`}
+                                onClick={() => setTagToDelete(tag)}
+                              >
+                                <Trash2 aria-hidden="true" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                  <TablePagination pagination={pagination} label="etiquetas" />
+                </>
+              )}
+            </CardContent>
+          </Card>
         </>
       )}
 
@@ -348,10 +369,7 @@ export function TagsPage() {
           contactos
         </Link>{" "}
         y las{" "}
-        <Link
-          to="/admin/automations"
-          className="underline underline-offset-2"
-        >
+        <Link to="/admin/automations" className="underline underline-offset-2">
           automatizaciones
         </Link>
         .
@@ -379,7 +397,10 @@ export function TagsPage() {
                 id="tag-name"
                 value={form.name}
                 onChange={(event) =>
-                  setForm((current) => ({ ...current, name: event.target.value }))
+                  setForm((current) => ({
+                    ...current,
+                    name: event.target.value,
+                  }))
                 }
                 placeholder="p. ej. vip"
                 autoFocus

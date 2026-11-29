@@ -1,11 +1,16 @@
 import { useMemo } from "react";
+import { TablePagination } from "@/components/shared/TablePagination";
+import { usePagination } from "@/hooks/usePagination";
 import { Link } from "react-router-dom";
 import { CheckCircle2, Mail, MinusCircle, XCircle } from "lucide-react";
 import { automationsApi, contactsApi } from "@/api";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { TableFilters } from "@/components/shared/TableFilters";
-import { useTableFilters, type TableFiltersConfig } from "@/hooks/useTableFilters";
+import {
+  useTableFilters,
+  type TableFiltersConfig,
+} from "@/hooks/useTableFilters";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -125,6 +130,7 @@ export function ConversationsPage() {
   );
   const filters = useTableFilters(emails, filterConfig);
   const visible = filters.filtered;
+  const pagination = usePagination(visible);
 
   return (
     <div className="p-4 md:p-6">
@@ -153,7 +159,9 @@ export function ConversationsPage() {
             <EmptyState
               icon={Mail}
               illustration={filters.isFiltering ? "search" : undefined}
-              title={filters.isFiltering ? "Sin resultados" : "Sin correos enviados"}
+              title={
+                filters.isFiltering ? "Sin resultados" : "Sin correos enviados"
+              }
               hint={
                 filters.isFiltering
                   ? "Ningún correo coincide con los filtros."
@@ -164,49 +172,52 @@ export function ConversationsPage() {
         </Card>
       ) : (
         <Card>
-          <CardContent className="divide-y p-0">
-            {visible.map((email) => {
-              const meta = RESULT_META[email.result];
-              const Icon = meta.icon;
-              return (
-                <div
-                  key={email.id}
-                  className="flex flex-wrap items-center gap-3 px-4 py-3"
-                >
-                  <Icon
-                    aria-hidden="true"
-                    className={cn("size-5 shrink-0", meta.className)}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">
-                      {email.contactId ? (
-                        <Link
-                          to={`/admin/contacts/${email.contactId}`}
-                          className="hover:underline"
-                        >
-                          {email.contactName}
-                        </Link>
-                      ) : (
-                        email.contactName
-                      )}
-                    </p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {email.detail}
-                    </p>
-                  </div>
-                  <Link
-                    to={`/admin/automations/editor/${email.automationId}`}
-                    className="text-xs text-muted-foreground hover:underline"
+          <CardContent className="p-0">
+            <div className="divide-y">
+              {pagination.rows.map((email) => {
+                const meta = RESULT_META[email.result];
+                const Icon = meta.icon;
+                return (
+                  <div
+                    key={email.id}
+                    className="flex flex-wrap items-center gap-3 px-4 py-3"
                   >
-                    {email.automationName}
-                  </Link>
-                  <Badge variant="outline">{meta.label}</Badge>
-                  <span className="w-28 text-right text-xs text-muted-foreground">
-                    {formatDate(email.at)}
-                  </span>
-                </div>
-              );
-            })}
+                    <Icon
+                      aria-hidden="true"
+                      className={cn("size-5 shrink-0", meta.className)}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">
+                        {email.contactId ? (
+                          <Link
+                            to={`/admin/contacts/${email.contactId}`}
+                            className="hover:underline"
+                          >
+                            {email.contactName}
+                          </Link>
+                        ) : (
+                          email.contactName
+                        )}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {email.detail}
+                      </p>
+                    </div>
+                    <Link
+                      to={`/admin/automations/editor/${email.automationId}`}
+                      className="text-xs text-muted-foreground hover:underline"
+                    >
+                      {email.automationName}
+                    </Link>
+                    <Badge variant="outline">{meta.label}</Badge>
+                    <span className="w-28 text-right text-xs text-muted-foreground">
+                      {formatDate(email.at)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+            <TablePagination pagination={pagination} label="correos" />
           </CardContent>
         </Card>
       )}

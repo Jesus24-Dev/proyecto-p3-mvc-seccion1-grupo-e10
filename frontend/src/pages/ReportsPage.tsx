@@ -1,4 +1,6 @@
 import { useMemo } from "react";
+import { TablePagination } from "@/components/shared/TablePagination";
+import { usePagination } from "@/hooks/usePagination";
 import {
   BadgeDollarSign,
   CalendarDays,
@@ -64,21 +66,12 @@ import type {
 } from "@/types";
 
 type ReportKey =
-  | "clients"
-  | "packages"
-  | "transactions"
-  | "deliveries"
-  | "revenue";
+  "clients" | "packages" | "transactions" | "deliveries" | "revenue";
 
 // Tipo de columna: define alineación y estilo de la celda (código monoespaciado,
 // monto enfatizado, insignia de estado…). Las exportaciones siguen usando texto.
 type ColumnKind =
-  | "text"
-  | "mono"
-  | "amount"
-  | "count"
-  | "package-status"
-  | "payment-status";
+  "text" | "mono" | "amount" | "count" | "package-status" | "payment-status";
 
 interface ReportColumn {
   label: string;
@@ -119,7 +112,11 @@ const KIND_LABEL: Record<PaymentKind, string> = {
 const WEIGHT_RANGES = [
   { value: "lt1", label: "Menos de 1 kg", test: (kg: number) => kg < 1 },
   { value: "1-5", label: "1 – 5 kg", test: (kg: number) => kg >= 1 && kg < 5 },
-  { value: "5-20", label: "5 – 20 kg", test: (kg: number) => kg >= 5 && kg < 20 },
+  {
+    value: "5-20",
+    label: "5 – 20 kg",
+    test: (kg: number) => kg >= 5 && kg < 20,
+  },
   { value: "gt20", label: "20 kg o más", test: (kg: number) => kg >= 20 },
 ];
 
@@ -228,7 +225,8 @@ function printReport(report: Report) {
     .join("");
   const win = window.open("", "_blank", "width=900,height=700");
   if (!win) return;
-  win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8" />
+  win.document
+    .write(`<!doctype html><html lang="es"><head><meta charset="utf-8" />
     <title>Reporte · ${report.label}</title>
     <style>
       body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; padding: 32px; color: #1f2937; }
@@ -266,9 +264,10 @@ export function ReportsPage() {
   // Pestaña y rango de fechas del periodo (en la URL: YYYY-MM-DD, vacío = sin límite).
   const [params, setParams] = useSearchParams();
   const tabParam = params.get("tab");
-  const active: ReportKey = (
-    ["clients", "packages", "transactions", "deliveries", "revenue"] as const
-  ).find((key) => key === tabParam) ?? "clients";
+  const active: ReportKey =
+    (
+      ["clients", "packages", "transactions", "deliveries", "revenue"] as const
+    ).find((key) => key === tabParam) ?? "clients";
   const from = params.get("desde") ?? "";
   const to = params.get("hasta") ?? "";
   const setActive = (key: ReportKey) =>
@@ -335,12 +334,13 @@ export function ReportsPage() {
   );
   // Agencias (origen y destino) por paquete, vía su envío.
   const packageAgencies = useMemo(
-    () => (pkg: PackageModel): string[] => {
-      const order = pkg.order_id ? orderById.get(pkg.order_id) : null;
-      return order
-        ? [order.origin_agency_id, order.destination_agency_id]
-        : ["none"];
-    },
+    () =>
+      (pkg: PackageModel): string[] => {
+        const order = pkg.order_id ? orderById.get(pkg.order_id) : null;
+        return order
+          ? [order.origin_agency_id, order.destination_agency_id]
+          : ["none"];
+      },
     [orderById],
   );
   const agencyLabel = (id: string) =>
@@ -601,9 +601,21 @@ export function ReportsPage() {
         summary: `Ingresos validados: ${formatAmount(monthTotal)} en ${months.reduce((sum, row) => sum + row.count, 0)} de ${monthApproved} pagos aprobados.`,
       },
     };
-  }, [clientsF, packagesF, paymentsF, deliveriesF, revenueF, monthRows, contactName]);
+  }, [
+    clientsF,
+    packagesF,
+    paymentsF,
+    deliveriesF,
+    revenueF,
+    monthRows,
+    contactName,
+  ]);
 
   const report = reports[active];
+  const pagination = usePagination(report.rows, {
+    prefix: activeFilters.config.prefix,
+    resetKey: String(active),
+  });
 
   // Métricas resumen (KPIs) mostradas arriba, siempre visibles.
   const kpis = useMemo(() => {
@@ -702,11 +714,7 @@ export function ReportsPage() {
           className="h-9 w-40"
         />
         {(from || to) && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setRange("", "")}
-          >
+          <Button variant="ghost" size="sm" onClick={() => setRange("", "")}>
             <X data-icon="inline-start" aria-hidden="true" />
             Limpiar
           </Button>
@@ -719,9 +727,7 @@ export function ReportsPage() {
           ? Array.from({ length: 4 }).map((_, i) => (
               <Skeleton key={i} className="h-28 rounded-xl" />
             ))
-          : kpis.map((kpi) => (
-              <ReportStat key={kpi.label} {...kpi} />
-            ))}
+          : kpis.map((kpi) => <ReportStat key={kpi.label} {...kpi} />)}
       </div>
 
       {/* Selector de reporte, con icono por tipo */}
@@ -749,7 +755,10 @@ export function ReportsPage() {
         })}
       </div>
 
-      <TableFilters filters={activeFilters} label={report.label.toLowerCase()} />
+      <TableFilters
+        filters={activeFilters}
+        label={report.label.toLowerCase()}
+      />
 
       <Card className="overflow-hidden py-0">
         <CardContent className="px-0">
@@ -788,56 +797,63 @@ export function ReportsPage() {
               }
             />
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    {report.columns.map((column, index) => (
-                      <TableHead
-                        key={column.label}
-                        className={cn(
-                          "bg-muted/40 text-xs font-medium tracking-wide text-muted-foreground uppercase",
-                          index === 0 && "pl-5",
-                          isNumericColumn(column.kind) && "text-right",
-                          index === report.columns.length - 1 && "pr-5",
-                        )}
-                      >
-                        {column.label}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {report.rows.map((row, rowIndex) => (
-                    <TableRow
-                      key={rowIndex}
-                      className="odd:bg-muted/15 hover:bg-muted/40"
-                    >
-                      {row.map((cell, cellIndex) => {
-                        const column = report.columns[cellIndex];
-                        const kind = column?.kind;
-                        return (
-                          <TableCell
-                            key={cellIndex}
-                            className={cn(
-                              "whitespace-nowrap",
-                              cellIndex === 0 && "pl-5",
-                              cellIndex === row.length - 1 && "pr-5",
-                              isNumericColumn(kind) && "text-right tabular-nums",
-                              cellIndex === 0
-                                ? "font-medium text-foreground"
-                                : cellClass(kind),
-                            )}
-                          >
-                            {renderReportCell(kind, cell)}
-                          </TableCell>
-                        );
-                      })}
+            <>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      {report.columns.map((column, index) => (
+                        <TableHead
+                          key={column.label}
+                          className={cn(
+                            "bg-muted/40 text-xs font-medium tracking-wide text-muted-foreground uppercase",
+                            index === 0 && "pl-5",
+                            isNumericColumn(column.kind) && "text-right",
+                            index === report.columns.length - 1 && "pr-5",
+                          )}
+                        >
+                          {column.label}
+                        </TableHead>
+                      ))}
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                  </TableHeader>
+                  <TableBody>
+                    {pagination.rows.map((row, rowIndex) => (
+                      <TableRow
+                        key={rowIndex}
+                        className="odd:bg-muted/15 hover:bg-muted/40"
+                      >
+                        {row.map((cell, cellIndex) => {
+                          const column = report.columns[cellIndex];
+                          const kind = column?.kind;
+                          return (
+                            <TableCell
+                              key={cellIndex}
+                              className={cn(
+                                "whitespace-nowrap",
+                                cellIndex === 0 && "pl-5",
+                                cellIndex === row.length - 1 && "pr-5",
+                                isNumericColumn(kind) &&
+                                  "text-right tabular-nums",
+                                cellIndex === 0
+                                  ? "font-medium text-foreground"
+                                  : cellClass(kind),
+                              )}
+                            >
+                              {renderReportCell(kind, cell)}
+                            </TableCell>
+                          );
+                        })}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              <TablePagination
+                pagination={pagination}
+                label={report.label.toLowerCase()}
+              />
+            </>
           )}
         </CardContent>
       </Card>
@@ -855,7 +871,13 @@ type ReportStatProps = {
 
 // Tile de métrica del encabezado de Reportes; el acento (rojo Domesa) se
 // reserva para la métrica principal de ingresos (regla de un solo acento).
-function ReportStat({ icon: Icon, label, value, detail, accent }: ReportStatProps) {
+function ReportStat({
+  icon: Icon,
+  label,
+  value,
+  detail,
+  accent,
+}: ReportStatProps) {
   return (
     <Card className="h-full justify-center gap-3 py-5">
       <CardContent className="grid gap-1 px-5">

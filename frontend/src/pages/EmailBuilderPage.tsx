@@ -1,10 +1,15 @@
 import { useConfirm } from "@/components/shared/ConfirmDialog";
+import { TablePagination } from "@/components/shared/TablePagination";
+import { usePagination } from "@/hooks/usePagination";
 import { useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Check, Globe, Mail, Pencil, Plus, Trash2 } from "lucide-react";
 import { agenciesApi, emailDomainsApi, emailTemplatesApi } from "@/api";
 import { TableFilters } from "@/components/shared/TableFilters";
-import { useTableFilters, type TableFiltersConfig } from "@/hooks/useTableFilters";
+import {
+  useTableFilters,
+  type TableFiltersConfig,
+} from "@/hooks/useTableFilters";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -47,7 +52,11 @@ function htmlToText(html: string): string {
 export function EmailBuilderPage() {
   const { activeAgencyId } = useActiveAgency();
   const { data, isLoading, error, reload } = usePageData(() =>
-    Promise.all([emailTemplatesApi.list(), emailDomainsApi.list(), agenciesApi.list()]),
+    Promise.all([
+      emailTemplatesApi.list(),
+      emailDomainsApi.list(),
+      agenciesApi.list(),
+    ]),
   );
   const allTemplates = data?.[0] ?? [];
   const allDomains = data?.[1] ?? [];
@@ -73,19 +82,24 @@ export function EmailBuilderPage() {
     () => ({
       searchPlaceholder: "Buscar por nombre o asunto",
       getSearchText: (template) => `${template.name} ${template.subject}`,
-      date: { label: "Actualizada", getDate: (template) => template.updated_at },
+      date: {
+        label: "Actualizada",
+        getDate: (template) => template.updated_at,
+      },
       facets: [
         {
           key: "agencia",
           label: "Agencia",
           getValues: (template) => template.agency_id,
-          labelOf: (id) => agencies.find((agency) => agency.id === id)?.name ?? "—",
+          labelOf: (id) =>
+            agencies.find((agency) => agency.id === id)?.name ?? "—",
         },
       ],
     }),
     [agencies],
   );
   const filters = useTableFilters(templates, filterConfig);
+  const pagination = usePagination(filters.filtered);
 
   const [notice, setNotice] = useState<{
     text: string;
@@ -152,7 +166,9 @@ export function EmailBuilderPage() {
     if (!toDelete) {
       return;
     }
-    const failure = await runMutation(() => emailTemplatesApi.remove(toDelete.id));
+    const failure = await runMutation(() =>
+      emailTemplatesApi.remove(toDelete.id),
+    );
     setToDelete(null);
     setNotice(
       failure
@@ -172,7 +188,9 @@ export function EmailBuilderPage() {
           disabled={!activeAgencyId}
           nativeButton={!activeAgencyId}
           render={
-            activeAgencyId ? <Link to="/admin/templates/editor/new" /> : undefined
+            activeAgencyId ? (
+              <Link to="/admin/templates/editor/new" />
+            ) : undefined
           }
         >
           <Plus data-icon="inline-start" aria-hidden="true" />
@@ -230,7 +248,9 @@ export function EmailBuilderPage() {
                 <Button
                   type="submit"
                   variant="outline"
-                  disabled={!activeAgencyId || domainSaving || !newDomain.trim()}
+                  disabled={
+                    !activeAgencyId || domainSaving || !newDomain.trim()
+                  }
                 >
                   <Plus data-icon="inline-start" aria-hidden="true" />
                   Agregar dominio
@@ -271,7 +291,10 @@ export function EmailBuilderPage() {
                             size="sm"
                             onClick={() => void verifyDomain(domain.id)}
                           >
-                            <Check data-icon="inline-start" aria-hidden="true" />
+                            <Check
+                              data-icon="inline-start"
+                              aria-hidden="true"
+                            />
                             Verificar
                           </Button>
                         )}
@@ -280,7 +303,9 @@ export function EmailBuilderPage() {
                           size="icon-sm"
                           className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                           aria-label={`Eliminar dominio ${domain.domain}`}
-                          onClick={() => void removeDomain(domain.id, domain.domain)}
+                          onClick={() =>
+                            void removeDomain(domain.id, domain.domain)
+                          }
                         >
                           <Trash2 aria-hidden="true" />
                         </Button>
@@ -319,70 +344,79 @@ export function EmailBuilderPage() {
             </Card>
           ) : (
             <div>
-            <TableFilters filters={filters} label="plantillas" />
-            {filters.filtered.length === 0 ? (
-              <Card>
-                <CardContent>
-                  <EmptyState
-                    icon={Mail}
-                    illustration="search"
-                    title="Sin resultados"
-                    hint="Ninguna plantilla coincide con los filtros."
-                  />
-                </CardContent>
-              </Card>
-            ) : (
-            <div className="grid gap-4 md:grid-cols-2">
-              {filters.filtered.map((template) => (
-                <Card key={template.id} className="py-4">
-                  <CardContent className="grid gap-2 px-5">
-                    <div className="flex items-start justify-between gap-2">
-                      <Link
-                        to={`/admin/templates/editor/${template.id}`}
-                        className="min-w-0 rounded-md outline-none focus-visible:outline-2 focus-visible:outline-ring"
-                      >
-                        <p className="flex items-center gap-2 font-medium">
-                          <Mail
-                            className="size-4 shrink-0 text-muted-foreground"
-                            aria-hidden="true"
-                          />
-                          {template.name}
-                        </p>
-                        <p className="truncate text-sm text-muted-foreground">
-                          {template.subject || "Sin asunto"}
-                        </p>
-                      </Link>
-                      <div className="flex shrink-0 items-center gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Editar ${template.name}`}
-                          nativeButton={false}
-                          render={
-                            <Link to={`/admin/templates/editor/${template.id}`} />
-                          }
-                        >
-                          <Pencil aria-hidden="true" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          aria-label={`Eliminar ${template.name}`}
-                          onClick={() => setToDelete(template)}
-                        >
-                          <Trash2 aria-hidden="true" />
-                        </Button>
-                      </div>
-                    </div>
-                    <p className="line-clamp-3 text-xs text-muted-foreground">
-                      {htmlToText(template.body) || "Sin contenido"}
-                    </p>
+              <TableFilters filters={filters} label="plantillas" />
+              {filters.filtered.length === 0 ? (
+                <Card>
+                  <CardContent>
+                    <EmptyState
+                      icon={Mail}
+                      illustration="search"
+                      title="Sin resultados"
+                      hint="Ninguna plantilla coincide con los filtros."
+                    />
                   </CardContent>
                 </Card>
-              ))}
-            </div>
-            )}
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {pagination.rows.map((template) => (
+                    <Card key={template.id} className="py-4">
+                      <CardContent className="grid gap-2 px-5">
+                        <div className="flex items-start justify-between gap-2">
+                          <Link
+                            to={`/admin/templates/editor/${template.id}`}
+                            className="min-w-0 rounded-md outline-none focus-visible:outline-2 focus-visible:outline-ring"
+                          >
+                            <p className="flex items-center gap-2 font-medium">
+                              <Mail
+                                className="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                              {template.name}
+                            </p>
+                            <p className="truncate text-sm text-muted-foreground">
+                              {template.subject || "Sin asunto"}
+                            </p>
+                          </Link>
+                          <div className="flex shrink-0 items-center gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Editar ${template.name}`}
+                              nativeButton={false}
+                              render={
+                                <Link
+                                  to={`/admin/templates/editor/${template.id}`}
+                                />
+                              }
+                            >
+                              <Pencil aria-hidden="true" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              aria-label={`Eliminar ${template.name}`}
+                              onClick={() => setToDelete(template)}
+                            >
+                              <Trash2 aria-hidden="true" />
+                            </Button>
+                          </div>
+                        </div>
+                        <p className="line-clamp-3 text-xs text-muted-foreground">
+                          {htmlToText(template.body) || "Sin contenido"}
+                        </p>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
+              <Card className="mt-4 py-0">
+                <TablePagination
+                  pagination={pagination}
+                  label="plantillas"
+                  className="border-t-0"
+                />
+              </Card>
             </div>
           )}
         </div>

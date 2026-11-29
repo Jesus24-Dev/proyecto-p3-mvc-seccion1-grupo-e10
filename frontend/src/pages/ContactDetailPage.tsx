@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { TablePagination } from "@/components/shared/TablePagination";
+import { usePagination } from "@/hooks/usePagination";
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -194,6 +196,8 @@ export function ContactDetailPage() {
     [orders, contact],
   );
 
+  const packagesPage = usePagination(contactPackages, { prefix: "paq" });
+  const ordersPage = usePagination(contactOrders, { prefix: "env" });
   const totalInvested = useMemo(
     () => contactOrders.reduce((sum, order) => sum + order.amount, 0),
     [contactOrders],
@@ -488,28 +492,35 @@ export function ContactDetailPage() {
                 Aún no tiene paquetes.
               </p>
             ) : (
-              contactPackages.map((item) => (
-                <Link
-                  key={item.id}
-                  to={`/admin/packages/${encodeURIComponent(item.tracking_code)}`}
-                  className="flex items-center gap-3 overflow-hidden rounded-lg border px-3 py-2 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-                >
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                    <Boxes className="size-4" aria-hidden="true" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">
-                      {item.description}
+              <>
+                {packagesPage.rows.map((item) => (
+                  <Link
+                    key={item.id}
+                    to={`/admin/packages/${encodeURIComponent(item.tracking_code)}`}
+                    className="flex items-center gap-3 overflow-hidden rounded-lg border px-3 py-2 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                      <Boxes className="size-4" aria-hidden="true" />
                     </span>
-                    <span className="block truncate font-mono text-xs text-muted-foreground">
-                      {item.tracking_code}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">
+                        {item.description}
+                      </span>
+                      <span className="block truncate font-mono text-xs text-muted-foreground">
+                        {item.tracking_code}
+                      </span>
                     </span>
-                  </span>
-                  <span className="shrink-0">
-                    <PackageStatusPill status={item.status} />
-                  </span>
-                </Link>
-              ))
+                    <span className="shrink-0">
+                      <PackageStatusPill status={item.status} />
+                    </span>
+                  </Link>
+                ))}
+                <TablePagination
+                  pagination={packagesPage}
+                  label="paquetes del contacto"
+                  className="border-t-0 px-0"
+                />
+              </>
             )}
           </CardContent>
         </Card>
@@ -530,32 +541,40 @@ export function ContactDetailPage() {
                 Aún no tiene envíos.
               </p>
             ) : (
-              contactOrders.map((order) => (
-                <Link
-                  key={order.id}
-                  to={`/admin/orders/${order.id}`}
-                  className="flex items-center gap-3 overflow-hidden rounded-lg border px-3 py-2 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-                >
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                    <PackageIcon className="size-4" aria-hidden="true" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">
-                      {order.description}
+              <>
+                {ordersPage.rows.map((order) => (
+                  <Link
+                    key={order.id}
+                    to={`/admin/orders/${order.id}`}
+                    className="flex items-center gap-3 overflow-hidden rounded-lg border px-3 py-2 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                      <PackageIcon className="size-4" aria-hidden="true" />
                     </span>
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {agencyById.get(order.origin_agency_id)?.name ?? "—"} →{" "}
-                      {agencyById.get(order.destination_agency_id)?.name ?? "—"}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">
+                        {order.description}
+                      </span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {agencyById.get(order.origin_agency_id)?.name ?? "—"} →{" "}
+                        {agencyById.get(order.destination_agency_id)?.name ??
+                          "—"}
+                      </span>
                     </span>
-                  </span>
-                  <span className="flex shrink-0 flex-col items-end gap-1">
-                    <span className="text-sm font-medium tabular-nums">
-                      {formatAmount(order.amount)}
+                    <span className="flex shrink-0 flex-col items-end gap-1">
+                      <span className="text-sm font-medium tabular-nums">
+                        {formatAmount(order.amount)}
+                      </span>
+                      <OrderStatusPill status={order.status} />
                     </span>
-                    <OrderStatusPill status={order.status} />
-                  </span>
-                </Link>
-              ))
+                  </Link>
+                ))}
+                <TablePagination
+                  pagination={ordersPage}
+                  label="envíos del contacto"
+                  className="border-t-0 px-0"
+                />
+              </>
             )}
           </CardContent>
         </Card>

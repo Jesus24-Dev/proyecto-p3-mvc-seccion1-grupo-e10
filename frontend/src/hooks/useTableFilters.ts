@@ -167,12 +167,13 @@ export function useTableFilters<T>(
         (prev) => {
           const next = new URLSearchParams(prev);
           mutate(next);
+          next.delete(`${prefix}page`); // otro filtro: vuelve a la página 1
           return next;
         },
         { replace },
       );
     },
-    [setParams],
+    [setParams, prefix],
   );
 
   const setSearch = useCallback(

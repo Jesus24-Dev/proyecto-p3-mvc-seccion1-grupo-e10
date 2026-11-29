@@ -57,7 +57,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useMutationHandler, usePageData } from "@/hooks/usePageData";
-import { useTableFilters, type TableFiltersConfig } from "@/hooks/useTableFilters";
+import {
+  useTableFilters,
+  type TableFiltersConfig,
+} from "@/hooks/useTableFilters";
+import { TablePagination } from "@/components/shared/TablePagination";
+import { usePagination } from "@/hooks/usePagination";
 import { ariaSort, SortButton, useSortable } from "@/hooks/useSortable";
 import { roleLabel } from "@/lib/roles";
 import type { Agency } from "@/types";
@@ -114,7 +119,11 @@ export function AgenciesPage() {
     () => ({
       searchPlaceholder: "Buscar agencia o responsable",
       getSearchText: (agency) =>
-        [agency.name, agency.location, userById.get(agency.user_id)?.email].join(" "),
+        [
+          agency.name,
+          agency.location,
+          userById.get(agency.user_id)?.email,
+        ].join(" "),
       facets: [
         {
           key: "estado",
@@ -148,6 +157,10 @@ export function AgenciesPage() {
     location: (agency) => agency.location,
     owner: (agency) => userById.get(agency.user_id)?.email ?? "",
     active: (agency) => (agency.is_active ? 1 : 0),
+  });
+
+  const pagination = usePagination(sortedAgencies, {
+    resetKey: `${sortKey}:${direction}`,
   });
 
   function openCreate() {
@@ -294,7 +307,9 @@ export function AgenciesPage() {
           ) : filteredAgencies.length === 0 ? (
             <EmptyState
               icon={Building2}
-              title={filters.isFiltering ? "Sin resultados" : "Aún no hay agencias"}
+              title={
+                filters.isFiltering ? "Sin resultados" : "Aún no hay agencias"
+              }
               hint={
                 filters.isFiltering
                   ? "Ninguna agencia coincide con la búsqueda."
@@ -310,150 +325,157 @@ export function AgenciesPage() {
               }
             />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead
-                    className="pl-6"
-                    aria-sort={ariaSort("name", sortKey, direction)}
-                  >
-                    <SortButton
-                      label="Agencia"
-                      columnKey="name"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead
-                    aria-sort={ariaSort("location", sortKey, direction)}
-                  >
-                    <SortButton
-                      label="Ubicación"
-                      columnKey="location"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead
-                    className="hidden md:table-cell"
-                    aria-sort={ariaSort("owner", sortKey, direction)}
-                  >
-                    <SortButton
-                      label="Responsable"
-                      columnKey="owner"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead aria-sort={ariaSort("active", sortKey, direction)}>
-                    <SortButton
-                      label="Estado"
-                      columnKey="active"
-                      sortKey={sortKey}
-                      direction={direction}
-                      onToggle={toggle}
-                    />
-                  </TableHead>
-                  <TableHead className="w-32 pr-6 text-right">
-                    Acciones
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sortedAgencies.map((agency) => {
-                  const owner = userById.get(agency.user_id);
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead
+                      className="pl-6"
+                      aria-sort={ariaSort("name", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Agencia"
+                        columnKey="name"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead
+                      aria-sort={ariaSort("location", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Ubicación"
+                        columnKey="location"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead
+                      className="hidden md:table-cell"
+                      aria-sort={ariaSort("owner", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Responsable"
+                        columnKey="owner"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead
+                      aria-sort={ariaSort("active", sortKey, direction)}
+                    >
+                      <SortButton
+                        label="Estado"
+                        columnKey="active"
+                        sortKey={sortKey}
+                        direction={direction}
+                        onToggle={toggle}
+                      />
+                    </TableHead>
+                    <TableHead className="w-32 pr-6 text-right">
+                      Acciones
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {pagination.rows.map((agency) => {
+                    const owner = userById.get(agency.user_id);
 
-                  return (
-                    <TableRow key={agency.id}>
-                      <TableCell className="pl-6 font-medium">
-                        <button
-                          type="button"
-                          onClick={() => switchToAgency(agency)}
-                          title="Cambiar a esta subcuenta"
-                          className="rounded-sm text-left underline-offset-4 outline-none hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-                        >
-                          {agency.name}
-                        </button>
-                        {activeAgencyId === agency.id && (
-                          <span className="ml-2 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary align-middle">
-                            Activa
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell>{agency.location}</TableCell>
-                      <TableCell className="hidden md:table-cell">
-                        {owner ? (
-                          <div className="grid gap-0.5">
-                            <span>{owner.email}</span>
-                            <span className="text-xs text-muted-foreground">
-                              {roleLabel(owner.role)}
+                    return (
+                      <TableRow key={agency.id}>
+                        <TableCell className="pl-6 font-medium">
+                          <button
+                            type="button"
+                            onClick={() => switchToAgency(agency)}
+                            title="Cambiar a esta subcuenta"
+                            className="rounded-sm text-left underline-offset-4 outline-none hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                          >
+                            {agency.name}
+                          </button>
+                          {activeAgencyId === agency.id && (
+                            <span className="ml-2 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary align-middle">
+                              Activa
                             </span>
+                          )}
+                        </TableCell>
+                        <TableCell>{agency.location}</TableCell>
+                        <TableCell className="hidden md:table-cell">
+                          {owner ? (
+                            <div className="grid gap-0.5">
+                              <span>{owner.email}</span>
+                              <span className="text-xs text-muted-foreground">
+                                {roleLabel(owner.role)}
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground">
+                              Sin responsable
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <ActivePill isActive={agency.is_active} />
+                        </TableCell>
+                        <TableCell className="pr-6 text-right">
+                          <div className="inline-flex gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Miembros de ${agency.name}`}
+                              onClick={() => setAgencyForMembers(agency)}
+                            >
+                              <Users2 aria-hidden="true" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Apariencia de ${agency.name}`}
+                              onClick={() => setAgencyForTheme(agency)}
+                            >
+                              <Palette aria-hidden="true" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Editar ${agency.name}`}
+                              onClick={() => openEdit(agency)}
+                            >
+                              <Pencil aria-hidden="true" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`${agency.is_active ? "Desactivar" : "Activar"} ${agency.name}`}
+                              title={
+                                agency.is_active ? "Desactivar" : "Activar"
+                              }
+                              onClick={() =>
+                                void setActive(agency, !agency.is_active)
+                              }
+                            >
+                              <Power aria-hidden="true" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              aria-label={`Eliminar ${agency.name}`}
+                              onClick={() => setAgencyToDelete(agency)}
+                            >
+                              <Trash2 aria-hidden="true" />
+                            </Button>
                           </div>
-                        ) : (
-                          <span className="text-muted-foreground">
-                            Sin responsable
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <ActivePill isActive={agency.is_active} />
-                      </TableCell>
-                      <TableCell className="pr-6 text-right">
-                        <div className="inline-flex gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Miembros de ${agency.name}`}
-                            onClick={() => setAgencyForMembers(agency)}
-                          >
-                            <Users2 aria-hidden="true" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Apariencia de ${agency.name}`}
-                            onClick={() => setAgencyForTheme(agency)}
-                          >
-                            <Palette aria-hidden="true" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Editar ${agency.name}`}
-                            onClick={() => openEdit(agency)}
-                          >
-                            <Pencil aria-hidden="true" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`${agency.is_active ? "Desactivar" : "Activar"} ${agency.name}`}
-                            title={agency.is_active ? "Desactivar" : "Activar"}
-                            onClick={() =>
-                              void setActive(agency, !agency.is_active)
-                            }
-                          >
-                            <Power aria-hidden="true" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            aria-label={`Eliminar ${agency.name}`}
-                            onClick={() => setAgencyToDelete(agency)}
-                          >
-                            <Trash2 aria-hidden="true" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+              <TablePagination pagination={pagination} label="agencias" />
+            </>
           )}
         </CardContent>
       </Card>

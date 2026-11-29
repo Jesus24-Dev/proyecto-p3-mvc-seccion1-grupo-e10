@@ -1,3 +1,4 @@
+import { useConfirm } from "@/components/shared/ConfirmDialog";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -518,7 +519,15 @@ export function ContactsPage() {
     void reload();
   }
 
+  const { confirm, dialog: smartListConfirm } = useConfirm();
+
   async function deleteSmartList(id: string) {
+    const confirmed = await confirm({
+      title: "¿Eliminar esta lista inteligente?",
+      description: `Se eliminará la lista "${smartLists.find((l) => l.id === id)?.name ?? ""}". Los contactos no se modifican. Esta acción no se puede deshacer.`,
+      confirmLabel: "Eliminar lista",
+    });
+    if (!confirmed) return;
     const failure = await runMutation(() => smartListsApi.remove(id));
     if (failure) {
       toast.error("No se pudo eliminar la lista", { description: failure });
@@ -1349,6 +1358,7 @@ export function ContactsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {smartListConfirm}
     </>
   );
 }

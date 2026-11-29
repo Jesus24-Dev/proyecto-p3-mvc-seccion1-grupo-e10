@@ -1,3 +1,4 @@
+import { useConfirm } from "@/components/shared/ConfirmDialog";
 import { useState, type FormEvent } from "react";
 import { MessageSquarePlus, Trash2 } from "lucide-react";
 import { clientNotesApi } from "@/api";
@@ -64,12 +65,22 @@ export function ClientNotes({ contactId }: { contactId: string }) {
     void reload();
   }
 
+  const { confirm, dialog } = useConfirm();
+
   async function remove(id: string) {
-    await runMutation(() => clientNotesApi.remove(id));
-    void reload();
+    await confirm({
+      title: "¿Eliminar esta nota?",
+      description: "La nota se eliminará del historial del cliente. Esta acción no se puede deshacer.",
+      confirmLabel: "Eliminar nota",
+      onConfirm: async () => {
+        await runMutation(() => clientNotesApi.remove(id));
+        void reload();
+      },
+    });
   }
 
   return (
+    <>
     <Card>
       <CardHeader>
         <CardTitle>Notas e incidencias</CardTitle>
@@ -160,5 +171,7 @@ export function ClientNotes({ contactId }: { contactId: string }) {
         )}
       </CardContent>
     </Card>
+    {dialog}
+    </>
   );
 }

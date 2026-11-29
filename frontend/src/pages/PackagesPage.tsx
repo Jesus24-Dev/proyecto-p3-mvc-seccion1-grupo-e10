@@ -1,3 +1,4 @@
+import { ImageLightbox } from "@/components/shared/ImageLightbox";
 import { useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -206,6 +207,10 @@ function TrackingCode({ code }: { code: string }) {
 }
 
 export function PackagesPage() {
+  const [lightbox, setLightbox] = useState<{
+    images: string[];
+    index: number;
+  } | null>(null);
   const { data, isLoading, error, reload } = usePageData(() =>
     Promise.all([
       packagesApi.list(),
@@ -631,7 +636,14 @@ export function PackagesPage() {
                     <TableRow key={item.id}>
                       <TableCell className="pl-6">
                         {item.image_urls.length > 0 ? (
-                          <span className="relative block size-10 overflow-hidden rounded-md border">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setLightbox({ images: item.image_urls, index: 0 })
+                            }
+                            aria-label={`Ampliar fotos de ${item.tracking_code}`}
+                            className="relative block size-10 cursor-zoom-in overflow-hidden rounded-md border outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                          >
                             <img
                               src={imageSrc(item.image_urls[0])}
                               alt={`Foto de ${item.tracking_code}`}
@@ -642,7 +654,7 @@ export function PackagesPage() {
                                 {item.image_urls.length}
                               </span>
                             )}
-                          </span>
+                          </button>
                         ) : (
                           <span
                             className="flex size-10 items-center justify-center rounded-md border bg-muted text-muted-foreground"
@@ -1112,6 +1124,17 @@ export function PackagesPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <ImageLightbox
+        images={lightbox?.images ?? []}
+        index={lightbox ? lightbox.index : null}
+        onIndexChange={(index) =>
+          setLightbox((current) =>
+            current && index !== null ? { ...current, index } : null,
+          )
+        }
+        label="Foto del paquete"
+      />
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { useConfirm } from "@/components/shared/ConfirmDialog";
 import { useState, type FormEvent } from "react";
 import {
   ArrowDown,
@@ -218,6 +219,7 @@ function StagesManager() {
   const stages = [...(data ?? [])].sort((a, b) => a.position - b.position);
   const [newName, setNewName] = useState("");
   const [busy, setBusy] = useState(false);
+  const { confirm, dialog } = useConfirm();
 
   async function mutate(fn: () => Promise<unknown>, okText?: string) {
     setBusy(true);
@@ -291,9 +293,19 @@ function StagesManager() {
                 onToggle={(is_active) =>
                   mutate(() => pipelineStagesApi.update(stage.id, { is_active }))
                 }
-                onDelete={() =>
-                  mutate(() => pipelineStagesApi.remove(stage.id), "Etapa eliminada")
-                }
+                onDelete={async () => {
+                  const confirmed = await confirm({
+                    title: "¿Eliminar esta etapa?",
+                    description: `Se eliminará la etapa "${stage.name}" del tablero y de todas las cuentas. Esta acción no se puede deshacer.`,
+                    confirmLabel: "Eliminar etapa",
+                  });
+                  if (confirmed) {
+                    await mutate(
+                      () => pipelineStagesApi.remove(stage.id),
+                      "Etapa eliminada",
+                    );
+                  }
+                }}
               />
             ))}
             <div className="flex items-center gap-2 border-t pt-3">
@@ -323,6 +335,7 @@ function StagesManager() {
           </>
         )}
       </CardContent>
+      {dialog}
     </Card>
   );
 }

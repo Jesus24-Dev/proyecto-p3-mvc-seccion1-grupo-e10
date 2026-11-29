@@ -1,3 +1,4 @@
+import { ImageLightbox } from "@/components/shared/ImageLightbox";
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Check, Copy, MapPin, Plus } from "lucide-react";
@@ -51,6 +52,7 @@ import { PACKAGE_STATUSES, packageStatusLabel } from "@/lib/format";
 import type { PackageStatus } from "@/types";
 
 export function PackageTrackingPage() {
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const { trackingCode } = useParams();
   const runMutation = useMutationHandler();
   const { session } = useAuth();
@@ -253,19 +255,19 @@ export function PackageTrackingPage() {
           </CardHeader>
           <CardContent className="flex flex-wrap gap-3">
             {tracking.image_urls.map((url, index) => (
-              <a
+              <button
                 key={index}
-                href={url}
-                target="_blank"
-                rel="noreferrer"
-                className="block size-24 overflow-hidden rounded-lg border transition-opacity hover:opacity-90"
+                type="button"
+                onClick={() => setLightboxIndex(index)}
+                aria-label={`Ampliar foto ${index + 1} de ${tracking.image_urls.length}`}
+                className="block size-24 cursor-zoom-in overflow-hidden rounded-lg border outline-none transition-opacity hover:opacity-90 focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 <img
                   src={imageSrc(url)}
                   alt={`Foto ${index + 1} de ${tracking.tracking_code}`}
                   className="size-full object-cover"
                 />
-              </a>
+              </button>
             ))}
           </CardContent>
         </Card>
@@ -451,6 +453,12 @@ export function PackageTrackingPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <ImageLightbox
+        images={tracking.image_urls}
+        index={lightboxIndex}
+        onIndexChange={setLightboxIndex}
+        label={`Paquete ${tracking.tracking_code}`}
+      />
     </>
   );
 }

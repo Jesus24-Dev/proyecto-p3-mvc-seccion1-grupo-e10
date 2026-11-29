@@ -1,3 +1,4 @@
+import { useConfirm } from "@/components/shared/ConfirmDialog";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2, UserRound } from "lucide-react";
 import { ApiRequestError, membershipsApi } from "@/api";
@@ -145,7 +146,17 @@ export function AgencyMembersDialog({
     }
   }
 
+  const { confirm, dialog } = useConfirm();
+
   async function handleRemove(membership: Membership) {
+    const email =
+      users.find((u) => u.id === membership.user_id)?.email ?? "este miembro";
+    const confirmed = await confirm({
+      title: "¿Quitar miembro de la agencia?",
+      description: `${email} perderá el acceso a ${agency?.name ?? "la agencia"}. Esta acción no se puede deshacer.`,
+      confirmLabel: "Quitar miembro",
+    });
+    if (!confirmed) return;
     setError(null);
 
     const failure = await runMutation(async () => {
@@ -301,6 +312,7 @@ export function AgencyMembersDialog({
             </p>
           </div>
         )}
+        {dialog}
       </DialogContent>
     </Dialog>
   );

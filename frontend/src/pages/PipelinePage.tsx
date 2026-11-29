@@ -1,3 +1,4 @@
+import { ImageLightbox } from "@/components/shared/ImageLightbox";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -19,6 +20,8 @@ import {
   Search,
   User,
   X,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -173,6 +176,25 @@ export function PipelinePage() {
     () => activeStages.filter((s) => !hiddenStageIds.has(s.id)),
     [activeStages, hiddenStageIds],
   );
+
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(readCollapsed);
+
+  function toggleCollapsed(id: string) {
+    setCollapsedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      try {
+        localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+      } catch {
+        // almacenamiento no disponible: la preferencia solo dura la sesión
+      }
+      return next;
+    });
+  }
 
   function toggleStage(id: string) {
     setHiddenStageIds((current) => {
@@ -393,6 +415,8 @@ export function PipelinePage() {
                 contactById={contactById}
                 activeId={activeId}
                 onOpen={setDetail}
+                collapsed={collapsedIds.has(stage.id)}
+                onToggleCollapsed={() => toggleCollapsed(stage.id)}
               />
             ))}
           </div>
@@ -448,20 +472,72 @@ export function PipelinePage() {
   );
 }
 
+const COLLAPSED_KEY = "drl:pipeline:collapsed";
+
+function readCollapsed(): Set<string> {
+  try {
+    const raw = localStorage.getItem(COLLAPSED_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return new Set(
+      Array.isArray(parsed)
+        ? parsed.filter((v): v is string => typeof v === "string")
+        : [],
+    );
+  } catch {
+    return new Set();
+  }
+}
+
 function StageColumn({
   stage,
   packages,
   contactById,
   activeId,
   onOpen,
+  collapsed,
+  onToggleCollapsed,
 }: {
   stage: PipelineStage;
   packages: Package[];
   contactById: Map<string, UserInformation>;
   activeId: string | null;
   onOpen: (pkg: Package) => void;
+  collapsed: boolean;
+  onToggleCollapsed: () => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: stage.id });
+  if (collapsed) {
+    return (
+      <div
+        ref={setNodeRef}
+        className={cn(
+          "flex h-full w-12 shrink-0 flex-col items-center gap-3 rounded-xl border bg-muted/30 py-2.5 transition-colors",
+          isOver && "border-primary/60 bg-primary/5",
+        )}
+      >
+        <button
+          type="button"
+          onClick={onToggleCollapsed}
+          aria-label={`Expandir columna ${stage.name}`}
+          aria-expanded={false}
+          className="rounded-md p-1 text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <ChevronRight className="size-4" aria-hidden="true" />
+        </button>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {packages.length}
+        </span>
+        <span
+          className={cn(
+            "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap [writing-mode:vertical-rl]",
+            nodeChipClass(stage.color),
+          )}
+        >
+          {stage.name}
+        </span>
+      </div>
+    );
+  }
   return (
     <div
       ref={setNodeRef}
@@ -471,9 +547,18 @@ function StageColumn({
       )}
     >
       <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2.5">
+        <button
+          type="button"
+          onClick={onToggleCollapsed}
+          aria-label={`Contraer columna ${stage.name}`}
+          aria-expanded={true}
+          className="-ml-1 rounded-md p-1 text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <ChevronDown className="size-4" aria-hidden="true" />
+        </button>
         <span
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium",
+            "mr-auto inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium",
             nodeChipClass(stage.color),
           )}
         >
@@ -587,6 +672,7 @@ function PackageDetailDialog({
       stages.find((s) => s.status === pkg.status)
     : undefined;
   const currentStageId = pkg ? stageIdOf(pkg) ?? "" : "";
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   return (
     <Dialog open={Boolean(pkg)} onOpenChange={(open) => !open && onClose()}>
@@ -657,16 +743,19 @@ function PackageDetailDialog({
             {pkg.image_urls.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {pkg.image_urls.slice(0, 4).map((url, i) => (
-                  <span
+                  <button
                     key={i}
-                    className="size-16 overflow-hidden rounded-md border"
+                    type="button"
+                    onClick={() => setLightboxIndex(i)}
+                    aria-label={`Ampliar foto ${i + 1} de ${pkg.image_urls.length}`}
+                    className="size-16 cursor-zoom-in overflow-hidden rounded-md border outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
                     <img
                       src={imageSrc(url)}
                       alt={`Foto ${i + 1}`}
                       className="size-full object-cover"
                     />
-                  </span>
+                  </button>
                 ))}
               </div>
             )}
@@ -712,6 +801,12 @@ function PackageDetailDialog({
             </div>
           </>
         )}
+        <ImageLightbox
+          images={pkg?.image_urls ?? []}
+          index={lightboxIndex}
+          onIndexChange={setLightboxIndex}
+          label={`Paquete ${pkg?.tracking_code ?? ""}`}
+        />
       </DialogContent>
     </Dialog>
   );

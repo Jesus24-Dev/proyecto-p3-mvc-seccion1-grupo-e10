@@ -1,3 +1,4 @@
+import { useConfirm } from "@/components/shared/ConfirmDialog";
 import { useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Check, Globe, Mail, Pencil, Plus, Trash2 } from "lucide-react";
@@ -107,11 +108,20 @@ export function EmailBuilderPage() {
     void reload();
   }
 
-  async function removeDomain(id: string) {
-    await runMutation(async () => {
-      await emailDomainsApi.remove(id);
+  const { confirm, dialog: confirmDialog } = useConfirm();
+
+  async function removeDomain(id: string, name: string) {
+    await confirm({
+      title: "¿Eliminar este dominio?",
+      description: `Se eliminará el dominio "${name}". Los correos dejarán de enviarse desde él. Esta acción no se puede deshacer.`,
+      confirmLabel: "Eliminar dominio",
+      onConfirm: async () => {
+        await runMutation(async () => {
+          await emailDomainsApi.remove(id);
+        });
+        void reload();
+      },
     });
-    void reload();
   }
 
   // --- Plantillas ---
@@ -249,7 +259,7 @@ export function EmailBuilderPage() {
                           size="icon-sm"
                           className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                           aria-label={`Eliminar dominio ${domain.domain}`}
-                          onClick={() => void removeDomain(domain.id)}
+                          onClick={() => void removeDomain(domain.id, domain.domain)}
                         >
                           <Trash2 aria-hidden="true" />
                         </Button>
@@ -364,6 +374,7 @@ export function EmailBuilderPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {confirmDialog}
     </>
   );
 }

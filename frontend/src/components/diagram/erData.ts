@@ -44,7 +44,7 @@ export function accentOf(domain: Domain): string {
 }
 
 // --- Dimensiones del nodo (se usan para calcular alturas y los clusters) ---
-export const NODE_WIDTH = 224;
+export const NODE_WIDTH = 272;
 export const HEADER_HEIGHT = 38;
 export const ROW_HEIGHT = 24;
 export const BODY_PADDING = 8;
@@ -67,18 +67,18 @@ const f = (name: string, type: string, key?: FieldKey): ErField => ({
   key,
 });
 
-// Columnas del layout (ancho de nodo + 140 px de aire para las etiquetas).
+// Columnas del layout (ancho de nodo + 120 px de aire para las etiquetas).
 const C0 = 0;
-const C1 = 364;
-const C2 = 728;
-const C3 = 1092;
+const C1 = 392;
+const C2 = 784;
+const C3 = 1176;
 
 export const TABLES: ErTable[] = [
   // --- Identidad y acceso ---
   {
     id: "users",
     domain: "identidad",
-    x: C0,
+    x: C1,
     y: 0,
     fields: [
       f("id", "string", "PK"),
@@ -91,7 +91,7 @@ export const TABLES: ErTable[] = [
     id: "agency_members",
     domain: "identidad",
     x: C1,
-    y: 0,
+    y: 200,
     fields: [
       f("id", "string", "PK"),
       f("role", "agency_role"),
@@ -103,7 +103,7 @@ export const TABLES: ErTable[] = [
     id: "notifications",
     domain: "identidad",
     x: C0,
-    y: 186,
+    y: 0,
     fields: [
       f("id", "string", "PK"),
       f("kind", "notification_kind"),
@@ -115,7 +115,7 @@ export const TABLES: ErTable[] = [
     id: "audit_logs",
     domain: "identidad",
     x: C0,
-    y: 356,
+    y: 180,
     fields: [
       f("id", "string", "PK"),
       f("action", "string"),
@@ -127,7 +127,7 @@ export const TABLES: ErTable[] = [
     id: "users_information",
     domain: "identidad",
     x: C1,
-    y: 200,
+    y: 400,
     fields: [
       f("id", "string", "PK"),
       f("first_name", "string"),
@@ -169,7 +169,7 @@ export const TABLES: ErTable[] = [
     id: "email_templates",
     domain: "agencias",
     x: C3,
-    y: 168,
+    y: 160,
     fields: [
       f("id", "string", "PK"),
       f("name", "string"),
@@ -180,7 +180,7 @@ export const TABLES: ErTable[] = [
     id: "email_domains",
     domain: "agencias",
     x: C3,
-    y: 314,
+    y: 320,
     fields: [
       f("id", "string", "PK"),
       f("domain", "string"),
@@ -193,8 +193,8 @@ export const TABLES: ErTable[] = [
   {
     id: "package_events",
     domain: "logistica",
-    x: C2,
-    y: 580,
+    x: C3,
+    y: 700,
     fields: [
       f("id", "string", "PK"),
       f("status", "package_status"),
@@ -206,8 +206,8 @@ export const TABLES: ErTable[] = [
   {
     id: "orders",
     domain: "logistica",
-    x: C3,
-    y: 580,
+    x: C2,
+    y: 700,
     fields: [
       f("id", "string", "PK"),
       f("amount", "float"),
@@ -220,7 +220,7 @@ export const TABLES: ErTable[] = [
     id: "packages",
     domain: "logistica",
     x: C2,
-    y: 790,
+    y: 930,
     fields: [
       f("id", "string", "PK"),
       f("tracking_code", "string", "UK"),
@@ -235,7 +235,7 @@ export const TABLES: ErTable[] = [
     id: "pipeline_stages",
     domain: "logistica",
     x: C3,
-    y: 810,
+    y: 954,
     fields: [
       f("id", "string", "PK"),
       f("name", "string"),
@@ -250,7 +250,7 @@ export const TABLES: ErTable[] = [
     id: "transactions",
     domain: "pagos",
     x: C1,
-    y: 600,
+    y: 700,
     fields: [
       f("id", "string", "PK"),
       f("reference", "string"),
@@ -268,7 +268,7 @@ export const TABLES: ErTable[] = [
     id: "client_notes",
     domain: "crm",
     x: C0,
-    y: 600,
+    y: 700,
     fields: [
       f("id", "string", "PK"),
       f("kind", "note_kind"),
@@ -282,7 +282,7 @@ export const TABLES: ErTable[] = [
     id: "automations",
     domain: "automatizaciones",
     x: C0,
-    y: 934,
+    y: 1060,
     fields: [
       f("id", "string", "PK"),
       f("name", "string"),
@@ -294,7 +294,7 @@ export const TABLES: ErTable[] = [
     id: "automation_runs",
     domain: "automatizaciones",
     x: C1,
-    y: 934,
+    y: 1060,
     fields: [
       f("id", "string", "PK"),
       f("status", "automation_run_status"),
@@ -306,7 +306,7 @@ export const TABLES: ErTable[] = [
     id: "automation_run_events",
     domain: "automatizaciones",
     x: C1,
-    y: 1112,
+    y: 1240,
     fields: [
       f("id", "string", "PK"),
       f("result", "automation_event_result"),
@@ -319,7 +319,7 @@ export const TABLES: ErTable[] = [
     id: "app_roles",
     domain: "sistema",
     x: C2,
-    y: 1090,
+    y: 1240,
     fields: [
       f("id", "string", "PK"),
       f("name", "string", "UK"),
@@ -329,8 +329,8 @@ export const TABLES: ErTable[] = [
   {
     id: "smart_lists",
     domain: "sistema",
-    x: C2 + 260,
-    y: 1090,
+    x: C2 + 292,
+    y: 1240,
     fields: [
       f("id", "string", "PK"),
       f("name", "string"),
@@ -340,13 +340,14 @@ export const TABLES: ErTable[] = [
   {
     id: "system_config",
     domain: "sistema",
-    x: C2 + 520,
-    y: 1090,
+    x: C2 + 584,
+    y: 1240,
     fields: [f("id", "string", "PK"), f("company_name", "string")],
   },
 ];
 
-export type Side = "t" | "b" | "l" | "r";
+/** Lado del nodo. Sufijo "-a" (25 %) o "-b" (75 %): segundo y tercer punto de anclaje. */
+export type Side = "t" | "b" | "l" | "r" | "l-a" | "l-b" | "r-a" | "r-b";
 
 export type ErRelation = {
   /** Tabla del lado "1". */
@@ -359,29 +360,33 @@ export type ErRelation = {
   card: "1:1" | "1:N";
   /** Posición (0-1) del tramo intermedio de la arista escalonada. */
   step?: number;
+  /** Separación mínima respecto al nodo cuando ambos lados son iguales. */
+  offset?: number;
+  /** Desplazamiento vertical (px) de la etiqueta respecto al punto medio. */
+  labelDy?: number;
 };
 
 export const RELATIONS: ErRelation[] = [
-  { from: "users", to: "users_information", fromSide: "r", toSide: "l", label: "ficha", card: "1:1" },
-  { from: "users", to: "orders", fromSide: "t", toSide: "r", label: "crea", card: "1:N" },
-  { from: "users", to: "agencies", fromSide: "t", toSide: "t", label: "posee", card: "1:N" },
-  { from: "users", to: "agency_members", fromSide: "r", toSide: "l", label: "membresías", card: "1:N" },
-  { from: "agencies", to: "agency_members", fromSide: "l", toSide: "r", label: "miembros", card: "1:N" },
-  { from: "agencies", to: "users_information", fromSide: "l", toSide: "r", label: "contactos", card: "1:N" },
-  { from: "agencies", to: "orders", fromSide: "b", toSide: "t", label: "origen/destino", card: "1:N", step: 0.8 },
-  { from: "agencies", to: "package_events", fromSide: "b", toSide: "t", label: "checkpoints", card: "1:N" },
+  { from: "users", to: "users_information", fromSide: "l-a", toSide: "l-a", label: "ficha", card: "1:1", offset: 30 },
+  { from: "users", to: "agencies", fromSide: "r-a", toSide: "l-a", label: "posee", card: "1:N", step: 0.4 },
+  { from: "users", to: "orders", fromSide: "r-b", toSide: "l", label: "crea", card: "1:N", step: 0.6 },
+  { from: "users", to: "agency_members", fromSide: "b", toSide: "t", label: "membresías", card: "1:N" },
+  { from: "agencies", to: "agency_members", fromSide: "l", toSide: "r", label: "miembros", card: "1:N", step: 0.25 },
+  { from: "agencies", to: "users_information", fromSide: "l-b", toSide: "r", label: "contactos", card: "1:N", step: 0.4 },
+  { from: "agencies", to: "orders", fromSide: "b", toSide: "t", label: "origen/destino", card: "1:N" },
+  { from: "agencies", to: "package_events", fromSide: "b", toSide: "t", label: "checkpoints", card: "1:N", step: 0.85 },
   { from: "agencies", to: "tags", fromSide: "r", toSide: "l", label: "catálogo", card: "1:N" },
   { from: "agencies", to: "email_templates", fromSide: "r", toSide: "l", label: "plantillas", card: "1:N" },
   { from: "agencies", to: "email_domains", fromSide: "r", toSide: "l", label: "dominios", card: "1:N" },
-  { from: "users_information", to: "packages", fromSide: "r", toSide: "l", label: "destinatario", card: "1:N" },
+  { from: "users_information", to: "packages", fromSide: "r", toSide: "l", label: "destinatario", card: "1:N", step: 0.72, labelDy: 70 },
   { from: "users_information", to: "transactions", fromSide: "b", toSide: "t", label: "reporta", card: "1:N" },
-  { from: "users_information", to: "client_notes", fromSide: "l", toSide: "r", label: "notas", card: "1:N" },
-  { from: "users_information", to: "automation_runs", fromSide: "l", toSide: "l", label: "inscripciones", card: "1:N" },
-  { from: "orders", to: "packages", fromSide: "l", toSide: "r", label: "transporta", card: "1:N" },
-  { from: "orders", to: "transactions", fromSide: "t", toSide: "t", label: "cubre", card: "1:N" },
+  { from: "users_information", to: "client_notes", fromSide: "l", toSide: "r", label: "notas", card: "1:N", step: 0.35 },
+  { from: "users_information", to: "automation_runs", fromSide: "l-b", toSide: "t", label: "inscripciones", card: "1:N", offset: 70 },
+  { from: "orders", to: "packages", fromSide: "b", toSide: "t", label: "transporta", card: "1:N" },
+  { from: "orders", to: "transactions", fromSide: "l-a", toSide: "r", label: "cubre", card: "1:N" },
   { from: "pipeline_stages", to: "packages", fromSide: "l", toSide: "r", label: "etapa", card: "1:N" },
-  { from: "packages", to: "package_events", fromSide: "t", toSide: "b", label: "recorrido", card: "1:N" },
-  { from: "packages", to: "transactions", fromSide: "l", toSide: "r", label: "pagos", card: "1:N" },
+  { from: "packages", to: "package_events", fromSide: "r-a", toSide: "l", label: "recorrido", card: "1:N" },
+  { from: "packages", to: "transactions", fromSide: "l-a", toSide: "r-b", label: "pagos", card: "1:N" },
   { from: "automations", to: "automation_runs", fromSide: "r", toSide: "l", label: "ejecuciones", card: "1:N" },
   { from: "automation_runs", to: "automation_run_events", fromSide: "b", toSide: "t", label: "pasos", card: "1:N" },
 ];

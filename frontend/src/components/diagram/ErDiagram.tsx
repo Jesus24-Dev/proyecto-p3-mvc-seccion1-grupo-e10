@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useMemo, useState, type CSSProperties } from "react";
 import {
   Background,
   BackgroundVariant,
@@ -7,8 +7,6 @@ import {
   Controls,
   EdgeLabelRenderer,
   Handle,
-  MiniMap,
-  Panel,
   Position,
   ReactFlow,
   getSmoothStepPath,
@@ -76,11 +74,15 @@ function KeyBadge({ kind }: { kind: FieldKey }) {
   );
 }
 
-const SIDES: { id: Side; position: Position }[] = [
+const SIDES: { id: Side; position: Position; style?: CSSProperties }[] = [
   { id: "t", position: Position.Top },
   { id: "b", position: Position.Bottom },
   { id: "l", position: Position.Left },
   { id: "r", position: Position.Right },
+  { id: "l-a", position: Position.Left, style: { top: "25%" } },
+  { id: "l-b", position: Position.Left, style: { top: "75%" } },
+  { id: "r-a", position: Position.Right, style: { top: "25%" } },
+  { id: "r-b", position: Position.Right, style: { top: "75%" } },
 ];
 
 const TableCard = memo(function TableCard({ data }: NodeProps<TableNode>) {
@@ -97,7 +99,7 @@ const TableCard = memo(function TableCard({ data }: NodeProps<TableNode>) {
         width: NODE_WIDTH,
         borderColor: data.active
           ? accent
-          : "color-mix(in oklch, var(--border) 100%, transparent)",
+          : "color-mix(in oklab, var(--border) 100%, transparent)",
       }}
     >
       {SIDES.map((side) => (
@@ -106,6 +108,7 @@ const TableCard = memo(function TableCard({ data }: NodeProps<TableNode>) {
           id={side.id}
           type="source"
           position={side.position}
+          style={side.style}
           isConnectable={false}
           className="!size-1.5 !min-h-0 !min-w-0 !border-0 !bg-transparent"
         />
@@ -114,7 +117,7 @@ const TableCard = memo(function TableCard({ data }: NodeProps<TableNode>) {
         className="flex items-center gap-2 border-b px-3"
         style={{
           height: HEADER_HEIGHT,
-          background: `color-mix(in oklch, ${accent} 14%, var(--card))`,
+          background: `color-mix(in oklab, ${accent} 14%, var(--card))`,
         }}
       >
         <span
@@ -169,8 +172,8 @@ const ClusterPanel = memo(function ClusterPanel({
       style={{
         width,
         height,
-        background: `color-mix(in oklch, ${accent} 5%, transparent)`,
-        borderColor: `color-mix(in oklch, ${accent} 24%, transparent)`,
+        background: `color-mix(in oklab, ${accent} 5%, transparent)`,
+        borderColor: `color-mix(in oklab, ${accent} 24%, transparent)`,
       }}
     >
       <div className="flex items-center gap-2 px-5 pt-4">
@@ -194,6 +197,8 @@ type RelationData = {
   label: string;
   card: string;
   step: number;
+  offset: number;
+  labelDy: number;
   state: EdgeState;
 };
 type RelationEdge = Edge<RelationData, "relation">;
@@ -215,13 +220,16 @@ const RelationLine = memo(function RelationLine({
     sourcePosition,
     targetPosition,
     borderRadius: 12,
+    offset: data?.offset ?? 20,
     stepPosition: data?.step ?? 0.5,
   });
   const state = data?.state ?? "idle";
+  const labelShift = data?.labelDy ?? 0;
   return (
     <>
       <BaseEdge
         path={path}
+        interactionWidth={0}
         style={{
           stroke:
             state === "active"
@@ -240,7 +248,7 @@ const RelationLine = memo(function RelationLine({
             state === "active" && "border-foreground/50 text-foreground",
           )}
           style={{
-            transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+            transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY + labelShift}px)`,
           }}
         >
           <span>{data?.label}</span>
@@ -269,7 +277,9 @@ function buildClusters(): ClusterNode[] {
     const minX = Math.min(...members.map((t) => t.x));
     const minY = Math.min(...members.map((t) => t.y));
     const maxX = Math.max(...members.map((t) => t.x + NODE_WIDTH));
-    const maxY = Math.max(...members.map((t) => t.y + nodeHeight(t.fields.length)));
+    const maxY = Math.max(
+      ...members.map((t) => t.y + nodeHeight(t.fields.length)),
+    );
     const width = maxX - minX + CLUSTER_PADDING * 2;
     const height = maxY - minY + CLUSTER_TOP + CLUSTER_PADDING;
     clusters.push({
@@ -302,37 +312,26 @@ for (const rel of RELATIONS) {
   }
 }
 
-function minimapColor(node: Node): string {
-  if (node.type === "cluster") return "transparent";
-  const data = node.data as TableData;
-  return accentOf(DOMAINS[data.domain]);
-}
-
 // -------------------------------------------------------------- leyenda ----
 
 const LEGEND_DOMAINS: Domain[] = Object.values(DOMAINS);
 
 function Legend() {
   return (
-    <Panel
-      position="top-left"
-      className="!m-3 rounded-xl border bg-card/90 p-3 text-[11px] text-muted-foreground shadow-sm backdrop-blur"
-    >
-      <ul className="grid gap-1">
-        {LEGEND_DOMAINS.map((domain) => (
-          <li key={domain.id} className="flex items-center gap-2">
-            <span
-              aria-hidden="true"
-              className="size-2 rounded-full"
-              style={{ background: accentOf(domain) }}
-            />
-            {domain.label}
-          </li>
-        ))}
-      </ul>
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-2.5">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t bg-card px-3 py-2 text-[11px] text-muted-foreground">
+      {LEGEND_DOMAINS.map((domain) => (
+        <span key={domain.id} className="flex items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className="size-2 rounded-full"
+            style={{ background: accentOf(domain) }}
+          />
+          {domain.label}
+        </span>
+      ))}
+      <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="flex items-center gap-1.5">
-          <KeyBadge kind="PK" /> clave primaria
+          <KeyBadge kind="PK" /> primaria
         </span>
         <span className="flex items-center gap-1.5">
           <KeyBadge kind="FK" /> foránea
@@ -340,9 +339,9 @@ function Legend() {
         <span className="flex items-center gap-1.5">
           <KeyBadge kind="UK" /> única
         </span>
-      </div>
-      <p className="mt-2 font-mono text-[10px]">1:1 · 1:N = cardinalidad</p>
-    </Panel>
+        <span className="font-mono text-[10px]">1:1 · 1:N</span>
+      </span>
+    </div>
   );
 }
 
@@ -356,7 +355,8 @@ export function ErDiagram({ className }: { className?: string }) {
     const neighbors = hovered ? NEIGHBORS.get(hovered) : undefined;
     const tables: TableNode[] = TABLES.map((table) => {
       const active =
-        hovered !== null && (table.id === hovered || !!neighbors?.has(table.id));
+        hovered !== null &&
+        (table.id === hovered || !!neighbors?.has(table.id));
       return {
         id: table.id,
         type: "table",
@@ -390,10 +390,13 @@ export function ErDiagram({ className }: { className?: string }) {
           selectable: false,
           focusable: false,
           zIndex: connected ? 10 : 0,
+          style: { pointerEvents: "none" },
           data: {
             label: rel.label,
             card: rel.card,
             step: rel.step ?? 0.5,
+            offset: rel.offset ?? 20,
+            labelDy: rel.labelDy ?? 0,
             state: hovered === null ? "idle" : connected ? "active" : "dim",
           },
         };
@@ -402,50 +405,45 @@ export function ErDiagram({ className }: { className?: string }) {
   );
 
   return (
-    <div
-      className={cn("h-full w-full", className)}
-      role="img"
-      aria-label="Diagrama entidad-relación del modelo de datos, agrupado por dominio. Usa la rueda para acercar y arrastra para desplazar."
-    >
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
-        colorMode={mode}
-        connectionMode={ConnectionMode.Loose}
-        nodesDraggable={false}
-        nodesConnectable={false}
-        elementsSelectable={false}
-        onNodeMouseEnter={(_, node) => {
-          if (TABLE_BY_ID.has(node.id)) setHovered(node.id);
-        }}
-        onNodeMouseLeave={() => setHovered(null)}
-        fitView
-        fitViewOptions={{ padding: 0.06 }}
-        minZoom={0.2}
-        maxZoom={1.75}
-        proOptions={{ hideAttribution: true }}
+    <div className={cn("flex h-full w-full flex-col", className)}>
+      <div
+        className="min-h-0 flex-1"
+        role="img"
+        aria-label="Diagrama entidad-relación del modelo de datos, agrupado por dominio. Usa la rueda para acercar y arrastra para desplazar."
       >
-        <Background
-          variant={BackgroundVariant.Dots}
-          gap={22}
-          size={1.5}
-          className="!bg-muted/25"
-        />
-        <Controls
-          showInteractive={false}
-          className="!rounded-lg !border !border-border !bg-background !shadow-sm [&>button]:!border-border [&>button]:!bg-background [&>button]:!fill-muted-foreground hover:[&>button]:!bg-muted"
-        />
-        <MiniMap
-          pannable
-          zoomable
-          className="!hidden !rounded-lg !border !border-border !bg-card md:!block"
-          maskColor="color-mix(in oklch, var(--muted) 55%, transparent)"
-          nodeColor={minimapColor}
-        />
-        <Legend />
-      </ReactFlow>
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          colorMode={mode}
+          connectionMode={ConnectionMode.Loose}
+          nodesDraggable={false}
+          nodesConnectable={false}
+          elementsSelectable={false}
+          onNodeMouseEnter={(_, node) => {
+            if (TABLE_BY_ID.has(node.id)) setHovered(node.id);
+          }}
+          onNodeMouseLeave={() => setHovered(null)}
+          fitView
+          fitViewOptions={{ padding: 0.04 }}
+          minZoom={0.2}
+          maxZoom={1.75}
+          proOptions={{ hideAttribution: true }}
+        >
+          <Background
+            variant={BackgroundVariant.Dots}
+            gap={22}
+            size={1.5}
+            className="!bg-muted/25"
+          />
+          <Controls
+            showInteractive={false}
+            className="!rounded-lg !border !border-border !bg-background !shadow-sm [&>button]:!border-border [&>button]:!bg-background [&>button]:!fill-muted-foreground hover:[&>button]:!bg-muted"
+          />
+        </ReactFlow>
+      </div>
+      <Legend />
     </div>
   );
 }

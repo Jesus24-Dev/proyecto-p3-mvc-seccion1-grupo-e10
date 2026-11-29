@@ -1,60 +1,43 @@
 import { prisma } from "../../database/prisma";
-import { payment_status } from "../../generated/prisma/client.js";
+import { getDemoDataset } from "../../database/seeders/demo-data.js";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-// Pagos de ejemplo con referencias válidas (aprobados), pendientes y uno
-// rechazado, para poblar la vista de transacciones y los KPI del panel.
-const demoPayments = [
-  { reference: "01234567", amount: 42.5, status: payment_status.APPROVED, daysAgo: 1 },
-  { reference: "77812345", amount: 18.0, status: payment_status.PENDING, daysAgo: 0 },
-  { reference: "REF-XYZ", amount: 25.0, status: payment_status.REJECTED, daysAgo: 2 },
-  { reference: "90887766", amount: 60.0, status: payment_status.APPROVED, daysAgo: 3 },
-  { reference: "55544433", amount: 12.75, status: payment_status.PENDING, daysAgo: 0 },
-  { reference: "31459022", amount: 88.9, status: payment_status.APPROVED, daysAgo: 5 },
-];
-
+// Pagos de demostración (transferencia, pago móvil y efectivo; envío pagado y
+// cobro destino) repartidos en los últimos 6 meses. Los pagos previos de los
+// envíos demo ya los eliminó el seeder de envíos.
 export async function seedPayments() {
-  const contacts = await prisma.users_information.findMany({
-    select: { id: true },
-    take: 6,
-  });
-  if (contacts.length === 0) {
+  const { payments } = getDemoDataset();
+  if (payments.length === 0) {
     return [];
   }
-  const orders = await prisma.orders.findMany({ select: { id: true }, take: 6 });
 
-  // Idempotente: rehace el set de demostración en cada corrida.
-  await prisma.transactions.deleteMany();
+  const contacts = await prisma.users_information.findMany({
+    where: { user: { email: { in: [...new Set(payments.map((p) => p.contactEmail))] } } },
+    select: { id: true, user: { select: { email: true } } },
+  });
+  const contactByEmail = new Map(contacts.map((c) => [c.user.email, c.id]));
 
-  const now = Date.now();
-  const created = [];
-  for (const [i, row] of demoPayments.entries()) {
-    const contact = contacts[i % contacts.length];
-    if (!contact) {
-      continue;
+  const rows = payments.map((p) => {
+    const contactId = contactByEmail.get(p.contactEmail);
+    if (!contactId) {
+      throw new Error(`Cannot seed payment ${p.reference}: missing contact ${p.contactEmail}.`);
     }
-    const paidAt = new Date(now - row.daysAgo * DAY_MS);
-    const note =
-      row.status === payment_status.APPROVED
-        ? "Validado con el banco (simulado)."
-        : row.status === payment_status.REJECTED
-          ? "El banco no encontró la referencia (simulado)."
-          : "";
-    const transaction = await prisma.transactions.create({
-      data: {
-        reference: row.reference,
-        bank: "Banco",
-        amount: row.amount,
-        status: row.status,
-        paid_at: paidAt,
-        validated_at: row.status === payment_status.PENDING ? null : paidAt,
-        note,
-        contact_id: contact.id,
-        order_id: orders.length ? (orders[i % orders.length]?.id ?? null) : null,
-      },
-    });
-    created.push(transaction);
-  }
-  return created;
+    return {
+      reference: p.reference,
+      bank: p.bank,
+      amount: p.amount,
+      status: p.status,
+      method: p.method,
+      kind: p.kind,
+      paid_at: p.paid_at,
+      validated_at: p.validated_at,
+      note: p.note,
+      created_at: p.paid_at,
+      contact_id: contactId,
+      order_id: p.orderId,
+      package_id: p.packageId,
+    };
+  });
+
+  await prisma.transactions.createMany({ data: rows });
+  return rows;
 }

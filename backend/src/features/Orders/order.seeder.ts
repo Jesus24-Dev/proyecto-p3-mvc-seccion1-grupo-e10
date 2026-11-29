@@ -1,132 +1,81 @@
 import { prisma } from "../../database/prisma";
+import { userSeedData } from "../../database/seeders/fixtures.js";
 import {
-  extraOrderSeedData,
-  orderSeedData,
-} from "../../database/seeders/fixtures.js";
+  DEMO_CONTACT_DOMAIN,
+  getDemoDataset,
+} from "../../database/seeders/demo-data.js";
+
+/**
+ * Borra los datos de demostración previos (envíos, paquetes, eventos y pagos
+ * de las cuentas fixture y de los contactos generados) para poder re-sembrar
+ * sin choques de unicidad. No toca datos de otros usuarios.
+ */
+async function clearDemoData() {
+  const owner = {
+    OR: [
+      { email: { in: userSeedData.map((u) => u.email) } },
+      { email: { endsWith: DEMO_CONTACT_DOMAIN } },
+    ],
+  };
+  const orderWhere = { user: owner };
+  const packageWhere = { contact: { user: owner } };
+
+  await prisma.transactions.deleteMany({
+    where: {
+      OR: [
+        { contact: { user: owner } },
+        { order: orderWhere },
+        { package: packageWhere },
+      ],
+    },
+  });
+  // Paquetes ajenos que apuntaban a un envío demo: se desligan, no se borran.
+  await prisma.packages.updateMany({
+    where: { order: orderWhere, NOT: packageWhere },
+    data: { order_id: null },
+  });
+  // Los eventos se eliminan en cascada con el paquete.
+  await prisma.packages.deleteMany({ where: packageWhere });
+  await prisma.orders.deleteMany({ where: orderWhere });
+}
 
 export async function seedOrders() {
-  const allOrderSeedData = [...orderSeedData, ...extraOrderSeedData];
-  const userEmails = [
-    ...new Set(allOrderSeedData.map((order) => order.userEmail)),
-  ];
-  const agencyNames = [
-    ...new Set(
-      allOrderSeedData.flatMap((order) => [
-        order.originAgencyName,
-        order.destinationAgencyName,
-      ]),
-    ),
-  ];
+  const { orders } = getDemoDataset();
 
   const [users, agencies] = await Promise.all([
     prisma.users.findMany({
-      where: {
-        email: {
-          in: userEmails,
-        },
-      },
-      select: {
-        id: true,
-        email: true,
-      },
+      where: { email: { in: [...new Set(orders.map((o) => o.contactEmail))] } },
+      select: { id: true, email: true },
     }),
-    prisma.agencies.findMany({
-      where: {
-        name: {
-          in: agencyNames,
-        },
-      },
-      select: {
-        id: true,
-        name: true,
-      },
-    }),
+    prisma.agencies.findMany({ select: { id: true, name: true } }),
   ]);
+  const userByEmail = new Map(users.map((u) => [u.email, u.id]));
+  const agencyByName = new Map(agencies.map((a) => [a.name, a.id]));
 
-  const userByEmail = new Map(users.map((user) => [user.email, user.id]));
-  const agencyByName = new Map(
-    agencies.map((agency) => [agency.name, agency.id]),
-  );
-  const seededOrders = [];
+  await clearDemoData();
 
-  for (const order of allOrderSeedData) {
-    const userId = userByEmail.get(order.userEmail);
-    const originAgencyId = agencyByName.get(order.originAgencyName);
-    const destinationAgencyId = agencyByName.get(order.destinationAgencyName);
-
-    if (!userId) {
+  const rows = orders.map((order) => {
+    const userId = userByEmail.get(order.contactEmail);
+    const originId = agencyByName.get(order.originAgencyName);
+    const destinationId = agencyByName.get(order.destinationAgencyName);
+    if (!userId || !originId || !destinationId) {
       throw new Error(
-        `Cannot seed order ${order.description}: missing user ${order.userEmail}.`,
+        `Cannot seed order ${order.description}: missing user or agency.`,
       );
     }
+    return {
+      id: order.id,
+      user_id: userId,
+      origin_agency_id: originId,
+      destination_agency_id: destinationId,
+      date_arrived: order.date_arrived,
+      date_received: order.date_received,
+      description: order.description,
+      amount: order.amount,
+      status: order.status,
+    };
+  });
 
-    if (!originAgencyId || !destinationAgencyId) {
-      throw new Error(
-        `Cannot seed order ${order.description}: missing origin or destination agency.`,
-      );
-    }
-
-    const existingOrder = await prisma.orders.findFirst({
-      where: {
-        user_id: userId,
-        origin_agency_id: originAgencyId,
-        destination_agency_id: destinationAgencyId,
-        description: order.description,
-      },
-      select: {
-        id: true,
-      },
-    });
-
-    const seededOrder = existingOrder
-      ? await prisma.orders.update({
-          where: {
-            id: existingOrder.id,
-          },
-          data: {
-            date_arrived: order.date_arrived,
-            date_received: order.date_received,
-            amount: order.amount,
-            status: order.status,
-          },
-          select: {
-            id: true,
-            user_id: true,
-            origin_agency_id: true,
-            destination_agency_id: true,
-            date_arrived: true,
-            date_received: true,
-            description: true,
-            amount: true,
-            status: true,
-          },
-        })
-      : await prisma.orders.create({
-          data: {
-            user_id: userId,
-            origin_agency_id: originAgencyId,
-            destination_agency_id: destinationAgencyId,
-            date_arrived: order.date_arrived,
-            date_received: order.date_received,
-            description: order.description,
-            amount: order.amount,
-            status: order.status,
-          },
-          select: {
-            id: true,
-            user_id: true,
-            origin_agency_id: true,
-            destination_agency_id: true,
-            date_arrived: true,
-            date_received: true,
-            description: true,
-            amount: true,
-            status: true,
-          },
-        });
-
-    seededOrders.push(seededOrder);
-  }
-
-  return seededOrders;
+  await prisma.orders.createMany({ data: rows });
+  return rows;
 }

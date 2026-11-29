@@ -1,5 +1,10 @@
+import bcrypt from "bcrypt";
 import { prisma } from "../../database/prisma";
 import { userInformationSeedData } from "../../database/seeders/fixtures.js";
+import {
+  DEMO_CONTACT_PASSWORD,
+  getDemoDataset,
+} from "../../database/seeders/demo-data.js";
 
 export async function seedUsersInformation() {
   const ownerEmails = userInformationSeedData.map((item) => item.userEmail);
@@ -70,6 +75,55 @@ export async function seedUsersInformation() {
     });
 
     seededUserInformation.push(seededInformation);
+  }
+
+  // Contactos de demostración (clientes con su cuenta), repartidos por agencia
+  // y con fecha de alta distribuida en los últimos 6 meses.
+  const passwordHash = await bcrypt.hash(DEMO_CONTACT_PASSWORD, 10);
+  for (const contact of getDemoDataset().contacts.filter((c) => !c.isFixture)) {
+    const agencyId = agencyByName.get(contact.agencyName);
+    if (!agencyId) {
+      throw new Error(
+        `Cannot seed contact ${contact.email}: missing agency ${contact.agencyName}.`,
+      );
+    }
+    const user = await prisma.users.upsert({
+      where: { email: contact.email },
+      update: { password: passwordHash, role: "USER", email_verified: true },
+      create: {
+        email: contact.email,
+        password: passwordHash,
+        role: "USER",
+        email_verified: true,
+      },
+      select: { id: true },
+    });
+    const data = {
+      first_name: contact.first_name,
+      last_name: contact.last_name,
+      document_id: contact.document_id,
+      phone: contact.phone,
+      address: contact.address,
+      birthday: contact.birthday,
+      created_at: contact.created_at,
+      tags: contact.tags,
+      deleted_at: null,
+      agency_id: agencyId,
+    };
+    const seeded = await prisma.users_information.upsert({
+      where: { user_id: user.id },
+      update: data,
+      create: { user_id: user.id, ...data },
+      select: {
+        id: true,
+        user_id: true,
+        first_name: true,
+        last_name: true,
+        address: true,
+        birthday: true,
+      },
+    });
+    seededUserInformation.push(seeded);
   }
 
   return seededUserInformation;

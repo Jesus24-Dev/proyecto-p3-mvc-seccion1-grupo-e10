@@ -7,6 +7,7 @@ export interface AuditInput {
   entity: string;
   entity_id?: string | null;
   detail?: string;
+  agency_id?: string | null;
 }
 
 const auditSelect = {
@@ -17,6 +18,7 @@ const auditSelect = {
   detail: true,
   user_id: true,
   user_email: true,
+  agency_id: true,
   created_at: true,
 } as const;
 
@@ -30,6 +32,7 @@ export class AuditRepository {
         detail: input.detail ?? "",
         user_id: input.user_id,
         user_email: input.user_email,
+        agency_id: input.agency_id ?? null,
       },
       select: auditSelect,
     });

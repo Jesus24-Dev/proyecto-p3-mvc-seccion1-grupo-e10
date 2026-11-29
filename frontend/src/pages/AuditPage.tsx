@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Download, ScrollText, Search } from "lucide-react";
 import { toast } from "sonner";
-import { auditApi } from "@/api";
+import { agenciesApi, auditApi } from "@/api";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -9,6 +9,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { downloadCsv } from "@/lib/csv";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -65,14 +72,27 @@ function formatDateTime(iso: string): string {
 }
 
 export function AuditPage() {
-  const { data: logs, isLoading, error } = usePageData(auditApi.list);
+  const { data, isLoading, error } = usePageData(() =>
+    Promise.all([auditApi.list(), agenciesApi.list()]),
+  );
+  const [logs, agencies] = data ?? [[], []];
   const [search, setSearch] = useState("");
   const [entityFilter, setEntityFilter] = useState("ALL");
+  // Filtro por subcuenta: "ALL" = todas; si no, solo acciones de esa agencia.
+  const [agencyFilter, setAgencyFilter] = useState("ALL");
+
+  const agencyNameById = useMemo(
+    () => new Map(agencies.map((agency) => [agency.id, agency.name])),
+    [agencies],
+  );
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
     return (logs ?? []).filter((log) => {
       if (entityFilter !== "ALL" && log.entity !== entityFilter) {
+        return false;
+      }
+      if (agencyFilter !== "ALL" && log.agency_id !== agencyFilter) {
         return false;
       }
       if (!query) return true;
@@ -82,7 +102,7 @@ export function AuditPage() {
         actionMeta(log.action).label.toLowerCase().includes(query)
       );
     });
-  }, [logs, search, entityFilter]);
+  }, [logs, search, entityFilter, agencyFilter]);
 
   const { sorted, sortKey, direction, toggle } = useSortable(filtered, {
     date: (log) => log.created_at,
@@ -165,6 +185,31 @@ export function AuditPage() {
             </button>
           ))}
         </div>
+        {agencies.length > 0 && (
+          <Select
+            items={[
+              { value: "ALL", label: "Todas las subcuentas" },
+              ...agencies.map((agency) => ({
+                value: agency.id,
+                label: agency.name,
+              })),
+            ]}
+            value={agencyFilter}
+            onValueChange={(value) => setAgencyFilter(value as string)}
+          >
+            <SelectTrigger aria-label="Filtrar por subcuenta" className="w-56">
+              <SelectValue placeholder="Todas las subcuentas" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Todas las subcuentas</SelectItem>
+              {agencies.map((agency) => (
+                <SelectItem key={agency.id} value={agency.id}>
+                  {agency.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
       </div>
 
       <Card className="py-0">
@@ -178,9 +223,9 @@ export function AuditPage() {
           ) : filtered.length === 0 ? (
             <EmptyState
               icon={ScrollText}
-              title={search || entityFilter !== "ALL" ? "Sin resultados" : "Sin registros de auditoría"}
+              title={search || entityFilter !== "ALL" || agencyFilter !== "ALL" ? "Sin resultados" : "Sin registros de auditoría"}
               hint={
-                search || entityFilter !== "ALL"
+                search || entityFilter !== "ALL" || agencyFilter !== "ALL"
                   ? "Ninguna acción coincide con el filtro."
                   : "Las acciones críticas (altas, cambios de estado, validaciones) aparecerán aquí."
               }

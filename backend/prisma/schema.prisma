@@ -500,9 +500,12 @@ model audit_logs {
   // Usuario que ejecutó la acción (desnormalizado para sobrevivir borrados).
   user_id String?
   user_email String @default("")
+  // Subcuenta (agencia) afectada por la acción; null = acción de red/global.
+  agency_id String?
   created_at DateTime @default(now())
 
   @@index([created_at])
+  @@index([agency_id])
 }
 
 // Pago reportado por un cliente, validado contra el banco (simulado).

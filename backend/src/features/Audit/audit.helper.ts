@@ -9,6 +9,8 @@ export interface AuditEntry {
   entity: string;
   entity_id?: string | null;
   detail?: string;
+  // Subcuenta afectada (para filtrar la auditoría por agencia). null = red.
+  agency_id?: string | null;
 }
 
 /**
@@ -25,6 +27,7 @@ export async function recordAudit(req: Request, entry: AuditEntry) {
       entity: entry.entity,
       entity_id: entry.entity_id ?? null,
       detail: entry.detail ?? "",
+      agency_id: entry.agency_id ?? null,
     });
   } catch (error) {
     console.error("No se pudo registrar la auditoría:", error);

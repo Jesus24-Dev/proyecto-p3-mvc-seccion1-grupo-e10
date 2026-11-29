@@ -6,5 +6,6 @@ export interface AuditLogResponse {
   detail: string;
   user_id: string | null;
   user_email: string;
+  agency_id: string | null;
   created_at: Date;
 }

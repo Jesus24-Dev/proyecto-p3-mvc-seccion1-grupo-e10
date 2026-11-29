@@ -344,6 +344,8 @@ export interface AuditLog {
   detail: string;
   user_id: string | null;
   user_email: string;
+  /** Subcuenta (agencia) afectada; null = acción de red/global. */
+  agency_id: string | null;
   created_at: string;
 }
 

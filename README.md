@@ -11,7 +11,7 @@ Aplicación dividida en dos partes:
 
 ## Alcance del proyecto
 
-El equipo optó por la alternativa de **proyecto mínimo/funcional aplicando MVC**: en lugar de refactorizar un sistema existente, se desarrolló desde cero un sistema operativo completo. El mapa mental del sistema contempla cuatro actores (Clientes, Mercado Libre, Banco Mercantil y Personal Administrativo); esta entrega implementa la rebanada del **Personal Administrativo**: autenticación, gestión de usuarios, agencias, órdenes de envío e información de contacto.
+El equipo optó por la alternativa de **proyecto mínimo/funcional aplicando MVC**: en lugar de refactorizar un sistema existente, se desarrolló desde cero un sistema operativo completo. El sistema contempla los actores del ecosistema courier (clientes y personal administrativo); esta entrega implementa la rebanada del **Personal Administrativo**: autenticación, gestión de usuarios, agencias, órdenes de envío e información de contacto.
 
 Los módulos desarrollados bajo MVC/capas son: **Auth**, **Users**, **UsersInformation**, **Agencies**, **Orders**, **Packages**, **Memberships** y **Automations**.
 

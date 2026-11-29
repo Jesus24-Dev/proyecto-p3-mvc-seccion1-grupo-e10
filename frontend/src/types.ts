@@ -98,6 +98,14 @@ export interface Order {
   status: TransferStatus;
 }
 
+/** Un paquete a crear en línea junto con su envío. */
+export interface CreateOrderPackage {
+  description: string;
+  weight_kg: number;
+  contact_id: string;
+  dimensions?: string;
+}
+
 export interface CreateOrderPayload {
   user_id: string;
   date_arrived: string;
@@ -107,7 +115,12 @@ export interface CreateOrderPayload {
   description: string;
   amount: number;
   status?: TransferStatus;
+  /** Al menos un paquete: un envío no existe sin encomiendas. */
+  packages: CreateOrderPackage[];
 }
+
+/** Los paquetes se gestionan aparte al editar; el envío no los reenvía. */
+export type UpdateOrderPayload = Omit<CreateOrderPayload, "packages">;
 
 export interface UserInformation {
   id: string;

@@ -8,8 +8,9 @@ import {
   Plus,
   Search,
   Trash2,
+  X,
 } from "lucide-react";
-import { agenciesApi, ordersApi, usersApi } from "@/api";
+import { agenciesApi, contactsApi, ordersApi, usersApi } from "@/api";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { OrderStatusPill } from "@/components/shared/pills";
@@ -64,6 +65,20 @@ import {
 } from "@/lib/format";
 import type { Order, TransferStatus } from "@/types";
 
+// Fila de paquete del formulario de creación. Los números viajan como texto
+// mientras se editan y se convierten al enviar.
+type PackageRow = {
+  description: string;
+  weight_kg: string;
+  contact_id: string;
+};
+
+const makePackageRow = (contactId: string): PackageRow => ({
+  description: "",
+  weight_kg: "",
+  contact_id: contactId,
+});
+
 type FormState = {
   user_id: string;
   origin_agency_id: string;
@@ -88,9 +103,14 @@ const emptyForm: FormState = {
 
 export function OrdersPage() {
   const { data, isLoading, error, reload } = usePageData(() =>
-    Promise.all([ordersApi.list(), usersApi.list(), agenciesApi.list()]),
+    Promise.all([
+      ordersApi.list(),
+      usersApi.list(),
+      agenciesApi.list(),
+      contactsApi.list(),
+    ]),
   );
-  const [allOrders, users, agencies] = data ?? [[], [], []];
+  const [allOrders, users, agencies, contacts] = data ?? [[], [], [], []];
   const runMutation = useMutationHandler();
   const { activeAgencyId } = useActiveAgency();
 
@@ -111,6 +131,8 @@ export function OrdersPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
+  // Paquetes en línea del envío (solo al registrar, no al editar).
+  const [packageRows, setPackageRows] = useState<PackageRow[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [orderToDelete, setOrderToDelete] = useState<Order | null>(null);
@@ -162,7 +184,8 @@ export function OrdersPage() {
     status: (order) => orderStatusLabel(order.status),
   });
 
-  const canCreate = users.length > 0 && agencies.length > 0;
+  const canCreate =
+    users.length > 0 && agencies.length > 0 && contacts.length > 0;
 
   function openCreate() {
     setEditingOrder(null);
@@ -172,6 +195,7 @@ export function OrdersPage() {
       origin_agency_id: agencies[0]?.id ?? "",
       destination_agency_id: agencies[1]?.id ?? agencies[0]?.id ?? "",
     });
+    setPackageRows([makePackageRow(contacts[0]?.id ?? "")]);
     setFormError(null);
     setIsFormOpen(true);
   }
@@ -188,14 +212,28 @@ export function OrdersPage() {
       amount: String(order.amount),
       status: order.status,
     });
+    // Los paquetes se gestionan en la página de Paquetes al editar.
+    setPackageRows([]);
     setFormError(null);
     setIsFormOpen(true);
   }
 
+  function addPackageRow() {
+    setPackageRows((rows) => [...rows, makePackageRow(contacts[0]?.id ?? "")]);
+  }
+
+  function removePackageRow(index: number) {
+    setPackageRows((rows) => rows.filter((_, i) => i !== index));
+  }
+
+  function updatePackageRow(index: number, patch: Partial<PackageRow>) {
+    setPackageRows((rows) =>
+      rows.map((row, i) => (i === index ? { ...row, ...patch } : row)),
+    );
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setIsSaving(true);
-    setFormError(null);
 
     const payload = {
       user_id: form.user_id,
@@ -208,11 +246,41 @@ export function OrdersPage() {
       status: form.status,
     };
 
+    // Al registrar, el envío debe llevar al menos un paquete válido.
+    if (!editingOrder) {
+      if (packageRows.length === 0) {
+        setFormError("Un envío debe incluir al menos un paquete.");
+        return;
+      }
+      const invalid = packageRows.some(
+        (row) =>
+          row.description.trim() === "" ||
+          !(Number(row.weight_kg) > 0) ||
+          row.contact_id === "",
+      );
+      if (invalid) {
+        setFormError(
+          "Completa cada paquete: descripción, peso mayor que cero y destinatario.",
+        );
+        return;
+      }
+    }
+
+    setIsSaving(true);
+    setFormError(null);
+
     const failure = await runMutation(async () => {
       if (editingOrder) {
         await ordersApi.update(editingOrder.id, payload);
       } else {
-        await ordersApi.create(payload);
+        await ordersApi.create({
+          ...payload,
+          packages: packageRows.map((row) => ({
+            description: row.description.trim(),
+            weight_kg: Number(row.weight_kg),
+            contact_id: row.contact_id,
+          })),
+        });
       }
     });
 
@@ -306,7 +374,7 @@ export function OrdersPage() {
                   ? "Ningún envío coincide con la búsqueda."
                   : canCreate
                     ? "Registra la primera encomienda para empezar a mover la red."
-                    : "Para registrar envíos necesitas al menos un usuario y una agencia."
+                    : "Para registrar envíos necesitas al menos un usuario, una agencia y un contacto."
               }
               action={
                 search || !canCreate ? undefined : (
@@ -640,6 +708,107 @@ export function OrdersPage() {
                 </Select>
               </div>
             </div>
+            {!editingOrder && (
+              <div className="grid gap-3 border-t pt-4">
+                <div className="flex items-center justify-between">
+                  <div className="grid gap-0.5">
+                    <Label>Paquetes</Label>
+                    <p className="text-sm text-muted-foreground">
+                      Un envío debe incluir al menos un paquete.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={addPackageRow}
+                  >
+                    <Plus data-icon="inline-start" aria-hidden="true" />
+                    Añadir paquete
+                  </Button>
+                </div>
+                {packageRows.map((row, index) => (
+                  <div
+                    key={index}
+                    className="grid gap-3 rounded-md border p-3 sm:grid-cols-[1fr_7rem_auto] sm:items-end"
+                  >
+                    <div className="grid gap-2">
+                      <Label htmlFor={`package-description-${index}`}>
+                        Descripción
+                      </Label>
+                      <Input
+                        id={`package-description-${index}`}
+                        value={row.description}
+                        onChange={(event) =>
+                          updatePackageRow(index, {
+                            description: event.target.value,
+                          })
+                        }
+                        placeholder="Sobre con documentos"
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor={`package-weight-${index}`}>Peso (kg)</Label>
+                      <Input
+                        id={`package-weight-${index}`}
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={row.weight_kg}
+                        onChange={(event) =>
+                          updatePackageRow(index, {
+                            weight_kg: event.target.value,
+                          })
+                        }
+                        placeholder="1.50"
+                      />
+                    </div>
+                    <div className="grid gap-2 sm:col-span-2">
+                      <Label htmlFor={`package-contact-${index}`}>
+                        Destinatario
+                      </Label>
+                      <Select
+                        items={contacts.map((contact) => ({
+                          value: contact.id,
+                          label: `${contact.first_name} ${contact.last_name}`,
+                        }))}
+                        value={row.contact_id}
+                        onValueChange={(value) =>
+                          updatePackageRow(index, {
+                            contact_id: value as string,
+                          })
+                        }
+                      >
+                        <SelectTrigger
+                          id={`package-contact-${index}`}
+                          className="w-full"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {contacts.map((contact) => (
+                            <SelectItem key={contact.id} value={contact.id}>
+                              {contact.first_name} {contact.last_name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive sm:col-start-3 sm:row-start-1"
+                      aria-label={`Quitar paquete ${index + 1}`}
+                      disabled={packageRows.length === 1}
+                      onClick={() => removePackageRow(index)}
+                    >
+                      <X aria-hidden="true" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
             {formError && (
               <Alert variant="destructive">
                 <AlertDescription className="whitespace-pre-line">

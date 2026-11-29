@@ -23,6 +23,23 @@ export const CreateOrderSchema = z.object({
         error: () => ({ message: "El estado seleccionado no es válido" }),
       }),
     ),
+    // Un envío se crea junto con sus paquetes (al menos uno), de forma atómica.
+    packages: z
+      .array(
+        z.object({
+          description: z.string().min(1, {
+            message: "Describe el contenido del paquete.",
+          }),
+          weight_kg: z.number().positive({
+            message: "El peso debe ser mayor que cero.",
+          }),
+          contact_id: z.string().guid({
+            message: "Ingrese un ID de contacto válido",
+          }),
+          dimensions: z.optional(z.string()),
+        }),
+      )
+      .min(1, { message: "Un envío debe incluir al menos un paquete." }),
   }),
 });
 

@@ -12,6 +12,7 @@ import type {
   CreateAgencyPayload,
   CreateMembershipPayload,
   CreateOrderPayload,
+  UpdateOrderPayload,
   CreatePackagePayload,
   CreateEmailDomainPayload,
   CreateEmailTemplatePayload,
@@ -324,7 +325,7 @@ export const ordersApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-  update: (id: string, payload: CreateOrderPayload) =>
+  update: (id: string, payload: UpdateOrderPayload) =>
     request<Order>(`/orders/${id}`, {
       method: "PUT",
       body: JSON.stringify(payload),

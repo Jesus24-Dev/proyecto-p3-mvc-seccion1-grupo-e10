@@ -42,6 +42,7 @@ export class OrderController {
                 destination_agency_id: body.destination_agency_id,
                 description: body.description,
                 amount: body.amount,
+                packages: body.packages,
             });
             return res.status(201).json(order);
         } catch (error){

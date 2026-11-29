@@ -1,5 +1,8 @@
 import { prisma } from "../../database/prisma";
-import type { package_status as PackageStatus } from "../../generated/prisma/client";
+import type {
+  package_status as PackageStatus,
+  Prisma,
+} from "../../generated/prisma/client";
 import type { CreatePackageBody } from "./package.schema";
 import type { PackageEntity } from "./package.types";
 import type { AgencyScope } from "../Auth/agencyScope.js";
@@ -105,54 +108,68 @@ export class PackageRepository {
     body: CreatePackageBody,
     trackingCode: string,
   ): Promise<PackageEntity> {
-    return await prisma.$transaction(async (tx) => {
-      const created = await tx.packages.create({
-        data: {
-          tracking_code: trackingCode,
-          description: body.description,
-          weight_kg: body.weight_kg,
-          dimensions: body.dimensions ?? "",
-          contact_id: body.contact_id,
-          order_id: body.order_id ?? null,
-          ...(body.image_urls ? { image_urls: body.image_urls } : {}),
-          ...(body.status ? { status: body.status } : {}),
-        },
-        select: packageSelect,
-      });
+    return await prisma.$transaction((tx) =>
+      this.createWithClient(tx, body, trackingCode),
+    );
+  }
 
-      // Vincula la etapa del pipeline que respalda el status inicial.
-      const stage = await tx.pipeline_stages.findFirst({
-        where: { status: created.status, is_system: true },
-        select: { id: true },
-      });
-      if (stage) {
-        await tx.packages.update({
-          where: { id: created.id },
-          data: { stage_id: stage.id },
-        });
-        created.stage_id = stage.id;
-      }
-
-      // Primer checkpoint: la agencia de origen del envío, si existe.
-      let agencyId: string | null = null;
-      if (created.order_id) {
-        const order = await tx.orders.findUnique({
-          where: { id: created.order_id },
-          select: { origin_agency_id: true },
-        });
-        agencyId = order?.origin_agency_id ?? null;
-      }
-      await tx.package_events.create({
-        data: {
-          package_id: created.id,
-          status: created.status,
-          agency_id: agencyId,
-          note: "Paquete registrado",
-        },
-      });
-
-      return created;
+  /**
+   * Crea el paquete dentro de una transacción ya abierta: fija el código de
+   * rastreo, vincula la etapa del pipeline del status inicial y escribe el
+   * primer checkpoint (agencia de origen del envío). Permite crear paquetes de
+   * forma atómica junto con su envío reutilizando esta misma lógica.
+   */
+  async createWithClient(
+    tx: Prisma.TransactionClient,
+    body: CreatePackageBody,
+    trackingCode: string,
+  ): Promise<PackageEntity> {
+    const created = await tx.packages.create({
+      data: {
+        tracking_code: trackingCode,
+        description: body.description,
+        weight_kg: body.weight_kg,
+        dimensions: body.dimensions ?? "",
+        contact_id: body.contact_id,
+        order_id: body.order_id ?? null,
+        ...(body.image_urls ? { image_urls: body.image_urls } : {}),
+        ...(body.status ? { status: body.status } : {}),
+      },
+      select: packageSelect,
     });
+
+    // Vincula la etapa del pipeline que respalda el status inicial.
+    const stage = await tx.pipeline_stages.findFirst({
+      where: { status: created.status, is_system: true },
+      select: { id: true },
+    });
+    if (stage) {
+      await tx.packages.update({
+        where: { id: created.id },
+        data: { stage_id: stage.id },
+      });
+      created.stage_id = stage.id;
+    }
+
+    // Primer checkpoint: la agencia de origen del envío, si existe.
+    let agencyId: string | null = null;
+    if (created.order_id) {
+      const order = await tx.orders.findUnique({
+        where: { id: created.order_id },
+        select: { origin_agency_id: true },
+      });
+      agencyId = order?.origin_agency_id ?? null;
+    }
+    await tx.package_events.create({
+      data: {
+        package_id: created.id,
+        status: created.status,
+        agency_id: agencyId,
+        note: "Paquete registrado",
+      },
+    });
+
+    return created;
   }
 
   async update(id: string, body: CreatePackageBody): Promise<PackageEntity> {

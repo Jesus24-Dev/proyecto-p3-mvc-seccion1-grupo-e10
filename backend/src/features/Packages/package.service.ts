@@ -19,7 +19,7 @@ export class PackageServiceError extends Error {
 }
 
 /** Genera un código de rastreo legible, p. ej. DRL-2026-9F3A21B0. */
-function generateTrackingCode(): string {
+export function generateTrackingCode(): string {
   const year = new Date().getFullYear();
   const random = randomBytes(4).toString("hex").toUpperCase();
   return `DRL-${year}-${random}`;

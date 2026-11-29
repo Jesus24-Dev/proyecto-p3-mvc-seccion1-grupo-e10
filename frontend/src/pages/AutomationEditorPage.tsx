@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAutosave } from "@/hooks/useAutosave";
 import {
   Link,
   useNavigate,
@@ -28,6 +29,7 @@ import {
   PanelRight,
   Play,
   Plus,
+  Check,
   Save,
   Search,
   Send,
@@ -189,7 +191,7 @@ export function AutomationEditorPage() {
   const [newFolderName, setNewFolderName] = useState("");
   const [isActive, setIsActive] = useState(false);
   const [isLoading, setIsLoading] = useState(!isNew);
-  const [isSaving, setIsSaving] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
   const [notice, setNotice] = useState<{
     text: string;
@@ -945,10 +947,12 @@ export function AutomationEditorPage() {
     toast.success("Flujo alineado");
   }
 
-  async function handleSave() {
-    setIsSaving(true);
-    setNotice(null);
-
+  // Carga útil que se guarda; su firma JSON detecta cambios reales (no
+  // selección ni zoom) y alimenta el autoguardado.
+  const positionSig = rfNodes
+    .map((node) => `${node.id}:${node.position.x}:${node.position.y}`)
+    .join("|");
+  const payload = useMemo(() => {
     const positionById = new Map(
       rfNodes.map((node) => [node.id, node.position]),
     );
@@ -976,14 +980,31 @@ export function AutomationEditorPage() {
         allow_reentry: flowSettings.allow_reentry,
       },
     };
+    return {
+      name,
+      folder: folder.trim() || undefined,
+      is_active: isActive,
+      definition,
+    };
+    // positionSig resume las posiciones de rfNodes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    positionSig,
+    steps,
+    notes,
+    validEdges,
+    customVariables,
+    flowSettings,
+    name,
+    folder,
+    isActive,
+  ]);
+  const payloadSig = useMemo(() => JSON.stringify(payload), [payload]);
 
-    const failure = await runMutation(async () => {
-      const payload = {
-        name,
-        folder: folder.trim() || undefined,
-        is_active: isActive,
-        definition,
-      };
+  // Guardado compartido por el botón y el autoguardado.
+  const persist = async (): Promise<string | null> => {
+    setNotice(null);
+    return runMutation(async () => {
       if (isNew) {
         const created = await automationsApi.create(payload);
         navigate(`/admin/automations/editor/${created.id}`, { replace: true });
@@ -991,8 +1012,18 @@ export function AutomationEditorPage() {
         await automationsApi.update(automationId!, payload);
       }
     });
+  };
 
-    setIsSaving(false);
+  const autosave = useAutosave({
+    sig: payloadSig,
+    ready: !isLoading && rfNodes.length === steps.length + notes.length,
+    paused: isDragging,
+    canAutosave: !isNew && name.trim().length > 0,
+    save: persist,
+  });
+
+  async function handleSave() {
+    const failure = await autosave.saveNow();
     if (failure) {
       toast.error("No se pudo guardar", { description: failure });
     } else {
@@ -1134,9 +1165,55 @@ export function AutomationEditorPage() {
               {isTesting ? "Ejecutando…" : "Ejecutar"}
             </Button>
           )}
-          <Button onClick={() => void handleSave()} disabled={isSaving}>
-            <Save data-icon="inline-start" aria-hidden="true" />
-            {isSaving ? "Guardando…" : "Guardar"}
+          <span
+            role="status"
+            aria-live="polite"
+            className={`hidden text-xs sm:inline ${
+              autosave.status === "error"
+                ? "text-destructive"
+                : "text-muted-foreground"
+            }`}
+          >
+            {autosave.status === "saving" && "Guardando…"}
+            {autosave.status === "dirty" &&
+              (isNew || !name.trim()
+                ? "Sin guardar"
+                : "Cambios sin guardar")}
+            {autosave.status === "error" && (
+              <>
+                Error al guardar ·{" "}
+                <button
+                  type="button"
+                  className="underline underline-offset-2"
+                  onClick={() => void handleSave()}
+                >
+                  Reintentar
+                </button>
+              </>
+            )}
+            {autosave.status === "clean" &&
+              (autosave.savedAt
+                ? `Guardado ${autosave.savedAt.toLocaleTimeString("es", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}`
+                : isNew
+                  ? ""
+                  : "Guardado")}
+          </span>
+          <Button
+            variant={
+              !isNew && autosave.status === "clean" ? "outline" : "default"
+            }
+            onClick={() => void handleSave()}
+            disabled={autosave.status === "saving"}
+          >
+            {!isNew && autosave.status === "clean" ? (
+              <Check data-icon="inline-start" aria-hidden="true" />
+            ) : (
+              <Save data-icon="inline-start" aria-hidden="true" />
+            )}
+            {autosave.status === "saving" ? "Guardando…" : "Guardar"}
           </Button>
         </div>
       </div>
@@ -1271,7 +1348,9 @@ export function AutomationEditorPage() {
               onNodesChange={onNodesChange}
               nodesConnectable={true}
               onConnect={onConnect}
+              onNodeDragStart={() => setIsDragging(true)}
               onNodeDragStop={(_, node) => {
+                setIsDragging(false);
                 // Fija la posición movida a mano para que sobreviva a los
                 // recálculos de layout al agregar/quitar pasos o notas.
                 savedPositions.current.set(node.id, node.position);

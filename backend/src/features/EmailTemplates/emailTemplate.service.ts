@@ -1,4 +1,5 @@
 import { Prisma } from "../../generated/prisma/client.js";
+import type { AgencyScope } from "../Auth/agencyScope.js";
 import { EmailTemplateRepository } from "./emailTemplate.repository.js";
 import type {
   CreateEmailTemplateBody,
@@ -18,8 +19,8 @@ export class EmailTemplateServiceError extends Error {
 export class EmailTemplateService {
   constructor(private repository: EmailTemplateRepository) {}
 
-  async getAll() {
-    return await this.repository.findAll();
+  async getAll(scope?: AgencyScope) {
+    return await this.repository.findAll(scope);
   }
 
   async getById(id: string) {

@@ -1,4 +1,5 @@
 import { Prisma } from "../../generated/prisma/client.js";
+import type { AgencyScope } from "../Auth/agencyScope.js";
 import { TagRepository } from "./tags.repository.js";
 import type { CreateTagBody, UpdateTagBody } from "./tags.schema.js";
 
@@ -15,8 +16,8 @@ export class TagServiceError extends Error {
 export class TagService {
   constructor(private tagRepository: TagRepository) {}
 
-  async getAllTags() {
-    return await this.tagRepository.findAll();
+  async getAllTags(scope?: AgencyScope) {
+    return await this.tagRepository.findAll(scope);
   }
 
   async getTagById(id: string) {

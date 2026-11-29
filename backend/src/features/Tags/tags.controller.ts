@@ -3,13 +3,14 @@ import { TagService, TagServiceError } from "./tags.service.js";
 import type { TagResponse } from "./tags.types.js";
 import type { ErrorResponse } from "../../shared/error.responses.types.js";
 import type { CreateTagBody, UpdateTagBody } from "./tags.schema.js";
-import { resolveWriteScope, scopeAllowsAgency } from "../Auth/agencyScope.js";
+import { resolveAgencyScope, resolveWriteScope, scopeAllowsAgency } from "../Auth/agencyScope.js";
 
 export class TagController {
   constructor(private tagService: TagService) {}
 
-  public getTags = async (_req: Request, res: Response<TagResponse[]>) => {
-    const tags = await this.tagService.getAllTags();
+  public getTags = async (req: Request, res: Response<TagResponse[]>) => {
+    const scope = await resolveAgencyScope(req);
+    const tags = await this.tagService.getAllTags(scope);
     return res.status(200).json(tags);
   };
 

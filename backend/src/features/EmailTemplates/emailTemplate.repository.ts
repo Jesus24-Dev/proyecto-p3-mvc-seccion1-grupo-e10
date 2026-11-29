@@ -1,4 +1,5 @@
 import { prisma } from "../../database/prisma";
+import type { AgencyScope } from "../Auth/agencyScope.js";
 import type {
   CreateEmailTemplateBody,
   UpdateEmailTemplateBody,
@@ -16,8 +17,9 @@ const templateSelect = {
 } as const;
 
 export class EmailTemplateRepository {
-  async findAll(): Promise<EmailTemplateEntity[]> {
+  async findAll(scope?: AgencyScope): Promise<EmailTemplateEntity[]> {
     return await prisma.email_templates.findMany({
+      where: scope && !scope.all ? { agency_id: { in: scope.ids } } : {},
       select: templateSelect,
       orderBy: { name: "asc" },
     });

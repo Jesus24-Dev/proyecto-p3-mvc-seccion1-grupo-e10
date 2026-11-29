@@ -19,7 +19,11 @@ export class PackageController {
 
     public getPackageById = async (req: Request<{id: string}>, res: Response<PackageResponse | ErrorResponse>) => {
         const {id} = req.params;
-        const foundPackage = await this.packageService.getPackageById(id);
+        const scope = await resolveAgencyScope(req);
+        const agencyId = await this.packageService.getPackageAgencyId(id);
+        const foundPackage = scopeAllowsAgency(scope, agencyId)
+            ? await this.packageService.getPackageById(id)
+            : null;
 
         if (foundPackage) {
             return res.status(200).json(foundPackage);

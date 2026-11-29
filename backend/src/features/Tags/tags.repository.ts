@@ -1,5 +1,6 @@
 import { prisma } from "../../database/prisma";
 import type { CreateTagBody, UpdateTagBody } from "./tags.schema";
+import type { AgencyScope } from "../Auth/agencyScope.js";
 import type { TagEntity } from "./tags.types";
 
 const tagSelect = {
@@ -12,8 +13,9 @@ const tagSelect = {
 } as const;
 
 export class TagRepository {
-  async findAll(): Promise<TagEntity[]> {
+  async findAll(scope?: AgencyScope): Promise<TagEntity[]> {
     return await prisma.tags.findMany({
+      where: scope && !scope.all ? { agency_id: { in: scope.ids } } : {},
       select: tagSelect,
       orderBy: { name: "asc" },
     });

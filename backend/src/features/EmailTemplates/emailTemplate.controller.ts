@@ -9,16 +9,17 @@ import type {
   CreateEmailTemplateBody,
   UpdateEmailTemplateBody,
 } from "./emailTemplate.schema.js";
-import { resolveWriteScope, scopeAllowsAgency } from "../Auth/agencyScope.js";
+import { resolveAgencyScope, resolveWriteScope, scopeAllowsAgency } from "../Auth/agencyScope.js";
 
 export class EmailTemplateController {
   constructor(private service: EmailTemplateService) {}
 
   public getTemplates = async (
-    _req: Request,
+    req: Request,
     res: Response<EmailTemplateResponse[]>,
   ) => {
-    const templates = await this.service.getAll();
+    const scope = await resolveAgencyScope(req);
+    const templates = await this.service.getAll(scope);
     return res.status(200).json(templates);
   };
 

@@ -85,7 +85,10 @@ export class AuthController {
 		res: Response,
 	) => {
 		try {
-			const result = await this.authService.resendVerification(req.body.email);
+			const result = await this.authService.resendVerification(
+				req.body.email,
+				this.frontendBaseUrl(req),
+			);
 			return res.status(200).json(result);
 		} catch (error) {
 			return this.fail(res, error);
@@ -156,16 +159,12 @@ export class AuthController {
 		}
 	};
 
-	// URL base del frontend para armar enlaces de correo. Prioriza
-	// FRONTEND_URL; si no, usa el Origin de la petición; si no, un valor local.
+	// URL base del frontend para armar enlaces de correo. Usa FRONTEND_URL o un
+	// valor local fijo; nunca el header Origin (evita envenenar los enlaces).
 	private frontendBaseUrl(req: Request): string {
 		const fromEnv = process.env.FRONTEND_URL?.trim();
 		if (fromEnv) {
 			return fromEnv.replace(/\/$/, "");
-		}
-		const origin = req.get("origin");
-		if (origin) {
-			return origin.replace(/\/$/, "");
 		}
 		return "http://localhost:5173";
 	}

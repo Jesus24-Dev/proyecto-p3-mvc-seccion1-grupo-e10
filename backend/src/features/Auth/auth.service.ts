@@ -7,8 +7,10 @@ import type { AuthUser, LoginResponse } from "./auth.types.js";
 import type { AuthRepository } from "./auth.repository.js";
 import {
   magicLinkEmail,
+  isMailSimulated,
   resetPasswordEmail,
   sendEmail,
+  verificationEmail,
 } from "../../shared/mailer.js";
 
 export class AuthServiceError extends Error {
@@ -101,17 +103,16 @@ export class AuthService {
 		return { email: user.email };
 	}
 
+	// No revela si el correo existe ni si está verificado: siempre la misma
+	// forma de respuesta. El token solo se devuelve en modo demo (correo simulado).
 	async resendVerification(
 		email: string,
+		baseUrl: string,
 	): Promise<{ verification_token: string | null; already_verified: boolean }> {
 		const user = await this.authRepository.findUserByEmail(email);
 
-		if (!user) {
-			throw new AuthServiceError("No hay ninguna cuenta con ese correo.", 404);
-		}
-
-		if (user.email_verified) {
-			return { verification_token: null, already_verified: true };
+		if (!user || user.email_verified) {
+			return { verification_token: null, already_verified: false };
 		}
 
 		const token = randomUUID();
@@ -120,7 +121,12 @@ export class AuthService {
 			token,
 			new Date(Date.now() + 24 * 60 * 60 * 1000),
 		);
-		return { verification_token: token, already_verified: false };
+		const { subject, html } = verificationEmail(`${baseUrl}/verify/${token}`);
+		await sendEmail({ to: user.email, subject, html });
+		return {
+			verification_token: isMailSimulated() ? token : null,
+			already_verified: false,
+		};
 	}
 
 	async changePassword(
@@ -160,7 +166,9 @@ export class AuthService {
 		const link = `${baseUrl}/reset/${token}`;
 		const { subject, html } = resetPasswordEmail(link);
 		await sendEmail({ to: user.email, subject, html });
-		return { reset_token: token };
+		// Solo en modo demo (correo simulado) se devuelve el token; con mailer
+		// real viaja únicamente por correo.
+		return { reset_token: isMailSimulated() ? token : null };
 	}
 
 	// Enlace mágico (passwordless). No revela si el correo existe.

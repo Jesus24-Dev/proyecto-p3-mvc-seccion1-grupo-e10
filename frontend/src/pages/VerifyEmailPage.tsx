@@ -70,14 +70,15 @@ export function VerifyEmailPage() {
     setResendLink(null);
     try {
       const result = await authApi.resendVerification(email.trim());
-      if (result.already_verified) {
-        setResendMsg("Esa cuenta ya está verificada. Puedes iniciar sesión.");
-      } else if (result.verification_token) {
-        // El envío de correo está simulado en esta entrega: mostramos el enlace.
+      // Respuesta genérica: no revela si el correo existe.
+      setResendMsg(
+        "Si el correo está registrado y sin verificar, enviamos un nuevo enlace. Revisa tu correo.",
+      );
+      if (result.verification_token) {
+        // Modo demo (correo simulado): el servidor devuelve el token.
         setResendLink(
           `${window.location.origin}/verify/${result.verification_token}`,
         );
-        setResendMsg("Enviamos un nuevo enlace de verificación al correo.");
       }
     } catch (error) {
       setResendMsg(

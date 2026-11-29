@@ -19,6 +19,12 @@ export type EmailResult = {
   simulated: boolean;
 };
 
+// Modo demo: no hay RESEND_API_KEY, así que el correo se simula. Solo en este
+// modo los endpoints públicos pueden devolver tokens en la respuesta.
+export function isMailSimulated(): boolean {
+  return !process.env.RESEND_API_KEY?.trim();
+}
+
 export async function sendEmail(input: SendEmailInput): Promise<EmailResult> {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const from =

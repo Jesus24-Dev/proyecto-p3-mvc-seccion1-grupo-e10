@@ -32,6 +32,12 @@ Petición HTTP
   → Base de datos (PostgreSQL) y de vuelta: respuesta JSON al cliente.
 ```
 
+El backend separa la aplicación de su arranque: `src/app.ts` crea y exporta la app de Express (la usan los tests con supertest) y `src/index.ts` inicia el planificador de automatizaciones y escucha en el puerto.
+
+**Errores**: un manejador global (`src/shared/errorHandler.ts`) responde siempre en JSON con mensajes en español y sin exponer el stack; las rutas inexistentes devuelven 404 en JSON.
+
+**Permisos en el servidor**: el middleware `requireNetworkAdmin` restringe las operaciones de red a administradores de red, y `resolveAgencyScope` / `resolveWriteScope` (`src/features/Auth/agencyScope.ts`) acotan lecturas y escrituras a las agencias permitidas del usuario. Ya no dependen solo de la interfaz.
+
 La **vista** es el frontend en React: consume la API vía `frontend/src/api.ts`, mantiene la sesión JWT en `localStorage` y presenta los datos en páginas por módulo (`frontend/src/pages/`).
 
 ## Requisitos
@@ -77,7 +83,10 @@ DATABASE_URL="postgresql://USER:PASSWORD@HOST:PUERTO/NOMBRE_DB"
 JWT_SECRET="cambia-esto-por-un-secreto-seguro"
 JWT_EXPIRES_IN="1d"
 PORT=3000
+BLOB_READ_WRITE_TOKEN="vercel_blob_rw_..."
 ```
+
+`BLOB_READ_WRITE_TOKEN` es el token del almacén **privado** de Vercel Blob donde se guardan las fotos de los paquetes (ver `backend/.env.example`). Sin él, la subida de imágenes responde 503; el resto del sistema funciona.
 
 2. Prepara Prisma y los datos, y arranca la API (desde `backend/`):
 
@@ -131,10 +140,14 @@ Endpoints principales (todos los módulos de datos requieren un Bearer token con
 | GET/POST/PUT/DELETE | `/automations` | Flujos del editor de automatizaciones (solo ADMIN) |
 | PUT | `/agencies/:id/theme` | Apariencia (acento/forma) de la subcuenta (solo ADMIN) |
 | POST | `/hooks/automations/:id` | Disparo público de una automatización por webhook |
+| POST | `/uploads/images` | Sube una foto de paquete (cuerpo binario, máx. 16 MB) al almacén privado de Vercel Blob (solo ADMIN) |
+| GET | `/uploads/images/*` | Sirve la imagen desde el backend (el blob es privado; ruta pública para que `<img>` funcione) |
+| GET | `/tracking` | Rastreo público por guía (`/tracking?envio_id=<guía>` en el frontend), sin datos personales |
 
 Notas de seguridad:
 
 - El registro público **no** acepta rol: las cuentas privilegiadas se crean desde el panel por un administrador autenticado.
+- Las respuestas de usuarios nunca incluyen el hash de contraseña ni tokens de verificación o restablecimiento.
 - El frontend guarda la sesión en `localStorage` bajo la clave `dr-logistics-admin-session` y la invalida automáticamente ante respuestas 401/403.
 
 ## Cambios realizados y evidencia de Git
@@ -147,6 +160,10 @@ El proyecto evolucionó en fases visibles en el historial de commits (`git log -
 4. **Endurecimiento** — mensajes de error significativos en español en toda la API, cierre del registro público con rol arbitrario, protección de `/orders` e `/info` con `requireAdmin` (`fix(backend)`).
 5. **Infraestructura** — dockerización del backend con PostgreSQL, migraciones y seeders automáticos (`feat: dockeriza`, `chore(docker)`).
 6. **Panel completo** — reconstrucción de la interfaz con Tailwind + shadcn/ui: shell con navegación lateral, dashboard de métricas y CRUDs de los cuatro módulos de datos, verificados de extremo a extremo con un navegador real (`feat(frontend)`).
+7. **Pruebas y endurecimiento de la API** — vitest + supertest (`bd6d89c`), manejador global de errores (`c36bd27`), permisos por agencia y administrador de red en el servidor (`6b9f0e2`, `ec5defa`), auditoría por subcuenta (`2f17b79`, `d9ded5c`), seed solo con base vacía (`98ffc70`), sin tokens ni hashes en respuestas (`e8291f4`, `6f67052`), estado de la orden y 404 (`c10c5b3`) y rastreo con códigos inválidos (`861c9ae`).
+8. **Funcionalidades nuevas** — envío con sus paquetes en una transacción (`ed820fc`), fotos en Vercel Blob privado (`2a71fbf`, `1ebc1eb`), URL pública de rastreo `/tracking?envio_id=<guía>` (`b6e6e03`), diagrama de componentes (`98d1ea9`) y confirmación o rechazo de pagos (`5ad52e5`).
+
+Documentación de apoyo: [Plan de Pruebas de Regresión](<Plan de Pruebas de Regresion - Dr-Logistics-CA.pdf>) y [guion de demostración](docs/guion-demo.md).
 
 ## Comandos frecuentes
 
@@ -160,6 +177,7 @@ docker compose logs -f backend # logs de la API
 cd backend && npm run dev
 npm run db:seed
 npx prisma studio
+npm test                       # pruebas (vitest + supertest, src/__tests__)
 
 # Frontend
 cd frontend && npm run dev

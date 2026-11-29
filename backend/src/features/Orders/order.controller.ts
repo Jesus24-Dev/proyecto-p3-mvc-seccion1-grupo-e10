@@ -4,6 +4,7 @@ import type { OrderResponse } from './order.types';
 import type { ErrorResponse } from '../../shared/error.responses.types';
 import type { CreateOrderBody, UpdateOrderBody } from './order.schema';
 import { fireOrderCompleted, safeFire } from '../Automations/engine/index.js';
+import { recordAudit } from '../Audit/audit.helper.js';
 import { resolveAgencyScope, resolveWriteScope, scopeAllowsAnyAgency } from '../Auth/agencyScope.js';
 
 export class OrderController {
@@ -18,8 +19,11 @@ export class OrderController {
     public getOrderById = async(req: Request<{id: string}>, res: Response<OrderResponse | ErrorResponse>) => {
         const {id} = req.params;
         const order = await this.orderService.getOrderById(id);
+        // Fuera de alcance responde 404 (no revela que la orden existe).
+        const scope = order ? await resolveWriteScope(req) : null;
+        const inScope = order && scope && scopeAllowsAnyAgency(scope, [order.origin_agency_id, order.destination_agency_id]);
 
-        if(order){
+        if(order && inScope){
             return res.status(200).json(order);
         } else {
             return res.status(404).json({"status": "error", "message": "La orden solicitada no existe."})
@@ -44,6 +48,13 @@ export class OrderController {
                 amount: body.amount,
                 status: body.status,
                 packages: body.packages,
+            });
+            await recordAudit(req, {
+                action: "order.create",
+                entity: "order",
+                entity_id: order.id,
+                detail: `Creó la orden ${order.id}`,
+                agency_id: body.origin_agency_id,
             });
             return res.status(201).json(order);
         } catch (error){
@@ -77,6 +88,13 @@ export class OrderController {
             if (req.body.status === "COMPLETED" && existing.status !== "COMPLETED") {
                 safeFire(fireOrderCompleted(id), "order_completed");
             }
+            await recordAudit(req, {
+                action: "order.update",
+                entity: "order",
+                entity_id: id,
+                detail: `Actualizó la orden ${id}`,
+                agency_id: existing.origin_agency_id,
+            });
             return res.status(200).json(order);
         } catch (error){
             if (error instanceof OrderNotFoundError) {
@@ -98,6 +116,13 @@ export class OrderController {
                 return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
             }
             await this.orderService.deleteOrder(id);
+            await recordAudit(req, {
+                action: "order.delete",
+                entity: "order",
+                entity_id: id,
+                detail: `Eliminó la orden ${id}`,
+                agency_id: existing.origin_agency_id,
+            });
             return res.status(204).json();
         } catch (error){
             if (error instanceof OrderNotFoundError) {

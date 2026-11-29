@@ -3,6 +3,7 @@ import { AgencyService } from './agency.service';
 import type { AgencyResponse } from './agency.types';
 import type { ErrorResponse } from '../../shared/error.responses.types';
 import type { CreateAgencyBody } from './agency.schema';
+import { recordAudit } from '../Audit/audit.helper.js';
 
 export class AgencyController {
     constructor (private agencyService: AgencyService){}
@@ -36,6 +37,13 @@ export class AgencyController {
                 is_active: true,
                 user_id: body.user_id
             });
+            await recordAudit(req, {
+                action: "agency.create",
+                entity: "agency",
+                entity_id: agency?.id ?? null,
+                detail: `Creó la agencia ${agency?.name ?? ''}`,
+                agency_id: agency?.id ?? null,
+            });
             return res.status(201).json(agency);
         } catch (error){
             return res.status(400).json({"status": "error", "message": error instanceof Error ? error.message : "No se pudo crear la agencia. Revisa los datos enviados."})
@@ -46,6 +54,13 @@ export class AgencyController {
         try {
             const {id} = req.params;
             const agency = await this.agencyService.updateAgency(id, req.body);
+            await recordAudit(req, {
+                action: "agency.update",
+                entity: "agency",
+                entity_id: id,
+                detail: `Actualizó la agencia ${agency?.name ?? id}`,
+                agency_id: id,
+            });
             return res.status(200).json(agency);
         } catch (error){
             return res.status(400).json({"status": "error", "message": "No se pudo actualizar la agencia. Revisa los datos enviados."})
@@ -56,6 +71,13 @@ export class AgencyController {
         try {
             const {id} = req.params;
             const agency = await this.agencyService.updateAgencyTheme(id, req.body?.theme ?? null);
+            await recordAudit(req, {
+                action: "agency.update",
+                entity: "agency",
+                entity_id: id,
+                detail: `Actualizó el tema de la agencia ${agency?.name ?? id}`,
+                agency_id: id,
+            });
             return res.status(200).json(agency);
         } catch (error){
             return res.status(400).json({"status": "error", "message": "No se pudo guardar el tema de la agencia."})
@@ -66,6 +88,13 @@ export class AgencyController {
         try {
             const {id} = req.params;
             const agency = await this.agencyService.updateAgencyDashboard(id, req.body?.layout ?? null);
+            await recordAudit(req, {
+                action: "agency.update",
+                entity: "agency",
+                entity_id: id,
+                detail: `Actualizó la distribución del panel de la agencia ${agency?.name ?? id}`,
+                agency_id: id,
+            });
             return res.status(200).json(agency);
         } catch (error){
             return res.status(400).json({"status": "error", "message": "No se pudo guardar la distribución del panel."})
@@ -76,6 +105,13 @@ export class AgencyController {
         try {
             const {id} = req.params;
             await this.agencyService.deleteAgency(id);
+            await recordAudit(req, {
+                action: "agency.delete",
+                entity: "agency",
+                entity_id: id,
+                detail: `Eliminó la agencia ${id}`,
+                agency_id: id,
+            });
             return res.status(204).json();
         } catch (error){
             return res.status(404).json({"status": "error", "message": "No se pudo eliminar: la agencia no existe o ya fue eliminada."})

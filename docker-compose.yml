@@ -44,6 +44,7 @@ services:
       # RESEND_API_KEY / RESEND_FROM / FRONTEND_URL / BLOB_READ_WRITE_TOKEN
       # sin reconstruir la imagen.
       - ./backend/.env:/app/.env
+    restart: unless-stopped
     command: sh -c "npx prisma generate && npx prisma migrate deploy && npm run db:seed && npm run dev"
 
 volumes:

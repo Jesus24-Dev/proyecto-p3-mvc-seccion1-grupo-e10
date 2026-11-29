@@ -64,9 +64,9 @@ npm run dev
 
 El panel queda en `http://localhost:5173`.
 
-> Nota: el seeder corre en cada arranque del contenedor y restablece las
-> cuentas de prueba (es idempotente y es un comportamiento intencional para
-> demos: la contraseña del admin siempre vuelve a ser la documentada abajo).
+> Nota: el seed solo corre si la base de datos está vacía (no hay filas en
+> `users`), así un reinicio no borra los datos creados. Usa `SEED_FORCE=1`
+> para forzar el seed completo (restablece las cuentas de prueba y borra pagos).
 
 ## Opción B: PostgreSQL local sin Docker
 

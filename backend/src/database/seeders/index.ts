@@ -12,6 +12,7 @@ import { seedUsersInformation } from "../../features/UsersInformation/userInform
 import { seedPayments } from "../../features/Payments/payment.seeder.js";
 import { seedRoles } from "../../features/Roles/role.seeder.js";
 import { seedPipelineStages } from "../../features/Config/pipelineStage.seeder.js";
+import { isSeedForced, SEED_SKIP_MESSAGE, shouldSeed } from "./seed-guard.js";
 
 type SeedSummary = {
   feature: string;
@@ -28,6 +29,14 @@ async function runSeeder(feature: string, seed: () => Promise<unknown[]>) {
 }
 
 async function main() {
+  const existingUsers = await prisma.users.count();
+  const force = isSeedForced(process.env.SEED_FORCE);
+
+  if (!shouldSeed({ existingUsers, force })) {
+    console.log(SEED_SKIP_MESSAGE);
+    return;
+  }
+
   const summary: SeedSummary[] = [];
 
   summary.push(await runSeeder("Users", seedUsers));

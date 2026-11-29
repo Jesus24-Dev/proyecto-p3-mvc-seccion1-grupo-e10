@@ -68,7 +68,7 @@ const CHANNELS: Record<ChannelId, Channel> = {
     icon: MessageCircle,
     dot: "bg-emerald-500",
     iconClass: "text-emerald-600",
-    outBubble: "rounded-br-sm bg-primary/10 text-foreground",
+    outBubble: "rounded-br-sm bubble-whatsapp text-foreground",
     outMeta: "text-muted-foreground",
   },
   instagram: {
@@ -78,7 +78,7 @@ const CHANNELS: Record<ChannelId, Channel> = {
     icon: Camera,
     dot: "bg-fuchsia-500",
     iconClass: "text-fuchsia-600",
-    outBubble: "rounded-br-sm bg-primary/10 text-foreground",
+    outBubble: "rounded-br-sm bubble-instagram text-foreground",
     outMeta: "text-muted-foreground",
   },
   messenger: {
@@ -88,7 +88,7 @@ const CHANNELS: Record<ChannelId, Channel> = {
     icon: MessagesSquare,
     dot: "bg-blue-500",
     iconClass: "text-blue-600",
-    outBubble: "rounded-br-sm bg-primary/10 text-foreground",
+    outBubble: "rounded-br-sm bubble-messenger text-foreground",
     outMeta: "text-muted-foreground",
   },
 };
@@ -896,7 +896,7 @@ export function ConversationsPage() {
                   <div
                     ref={threadRef}
                     aria-live="polite"
-                    className="min-h-0 flex-1 overflow-y-auto bg-muted/30 px-4 py-3"
+                    className="dot-grid min-h-0 flex-1 overflow-y-auto bg-muted/30 px-4 py-3"
                   >
                     <div className="grid gap-2">
                       {threadMessages.map((message, position) => {

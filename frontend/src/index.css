@@ -172,6 +172,42 @@
   mask-image: radial-gradient(ellipse 90% 80% at 50% 40%, black 30%, transparent 78%);
 }
 
+/* Rejilla de puntos (igual que el lienzo de automatizaciones): fondo sutil
+   para paneles como el hilo de conversaciones. */
+.dot-grid {
+  background-image: radial-gradient(
+    circle at center,
+    color-mix(in oklch, var(--muted-foreground) 22%, transparent) 1.5px,
+    transparent 1.5px
+  );
+  background-size: 22px 22px;
+}
+
+/* Burbujas de mensaje saliente teñidas por canal: gradiente MUY sutil sobre el
+   color de tarjeta. Base opaca (var(--card)) → sin transparencia y adaptado a
+   claro/oscuro; el color de marca solo aporta un 7-15%. */
+.bubble-whatsapp {
+  background-image: linear-gradient(
+    135deg,
+    color-mix(in oklch, #22c55e 9%, var(--card)),
+    color-mix(in oklch, #16a34a 15%, var(--card))
+  );
+}
+.bubble-messenger {
+  background-image: linear-gradient(
+    135deg,
+    color-mix(in oklch, #06b6d4 7%, var(--card)),
+    color-mix(in oklch, #0ea5e9 14%, var(--card))
+  );
+}
+.bubble-instagram {
+  background-image: linear-gradient(
+    135deg,
+    color-mix(in oklch, #a855f7 7%, var(--card)),
+    color-mix(in oklch, #d946ef 14%, var(--card))
+  );
+}
+
 /* Respeta la preferencia de movimiento reducido (WCAG 2.3.3): reduce
    animaciones y transiciones a un cambio casi instantáneo. */
 @media (prefers-reduced-motion: reduce) {

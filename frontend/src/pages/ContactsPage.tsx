@@ -958,7 +958,11 @@ export function ContactsPage() {
                     }))
                   }
                 >
-                  <SelectTrigger id="contact-agency" aria-label="Agencia">
+                  <SelectTrigger
+                    id="contact-agency"
+                    aria-label="Agencia"
+                    className="w-full"
+                  >
                     <SelectValue placeholder="Selecciona una agencia" />
                   </SelectTrigger>
                   <SelectContent>

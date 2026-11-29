@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "../../database/prisma";
 import { type CreateUserBody } from "./user.schema.js";
-import type { CreatedUser, UserEntity, UserResponse } from "./user.types.js";
+import {
+  createdUserSelect,
+  safeUserSelect,
+  type CreatedUser,
+  type UserEntity,
+  type UserResponse,
+} from "./user.types.js";
 import bcrypt from "bcrypt";
 
 // 24 horas de validez para el enlace de verificación.
@@ -10,14 +16,14 @@ const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 export class UserRepository {
   async findAll(): Promise<UserResponse[]> {
     return await prisma.users.findMany({
-      select: { id: true, email: true, role: true },
+      select: safeUserSelect,
     });
   }
 
   async findById(id: string): Promise<UserResponse | null> {
     return await prisma.users.findUnique({
       where: { id: id },
-      select: { id: true, email: true, role: true },
+      select: safeUserSelect,
     });
   }
 
@@ -32,19 +38,14 @@ export class UserRepository {
         verification_token: randomUUID(),
         verification_expires: new Date(Date.now() + VERIFICATION_TTL_MS),
       },
-      select: {
-        id: true,
-        email: true,
-        role: true,
-        verification_token: true,
-      },
+      select: createdUserSelect,
     });
   }
 
   async update(
     id: string,
     body: { email: string; password?: string; role?: UserEntity["role"] },
-  ): Promise<UserEntity> {
+  ): Promise<UserResponse> {
     // Si no llega una contraseña nueva, se conserva la actual.
     const data: {
       email: string;
@@ -62,6 +63,7 @@ export class UserRepository {
     return await prisma.users.update({
       where: { id: id },
       data,
+      select: safeUserSelect,
     });
   }
 

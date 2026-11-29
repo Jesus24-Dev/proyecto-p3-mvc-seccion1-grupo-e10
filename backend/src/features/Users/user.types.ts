@@ -34,3 +34,17 @@ export interface CreatedUser {
     verification_token: string | null;
 }
 
+
+// Una sola lista de campos seguros para todas las respuestas de Users.
+// Nunca incluir password, reset_*, magic_* ni verification_* aquí.
+export const safeUserSelect = {
+    id: true,
+    email: true,
+    role: true,
+} as const;
+
+// Solo POST /users: el admin necesita el token para compartir el enlace de verificación.
+export const createdUserSelect = {
+    ...safeUserSelect,
+    verification_token: true,
+} as const;

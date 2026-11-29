@@ -360,7 +360,7 @@ export function PaymentsPage() {
         title="Pagos"
         description="Pagos reportados por los clientes y su validación contra el banco (simulada)."
       >
-        <Button onClick={openCreate}>
+        <Button onClick={openCreate} data-tour="payments-new">
           <Plus data-icon="inline-start" aria-hidden="true" />
           Registrar pago
         </Button>
@@ -561,6 +561,7 @@ export function PaymentsPage() {
                                   size="sm"
                                   disabled={busy}
                                   aria-label={`Validar pago ${payment.reference}`}
+                                  data-tour="payments-validate"
                                   onClick={() => setToValidate(payment)}
                                 >
                                   <BadgeCheck
@@ -603,7 +604,7 @@ export function PaymentsPage() {
       </Card>
 
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md" data-tour="payments-form">
           <form onSubmit={handleSubmit} className="grid gap-4">
             <DialogHeader>
               <DialogTitle>Registrar pago</DialogTitle>
@@ -616,7 +617,7 @@ export function PaymentsPage() {
                 <AlertDescription>{formError}</AlertDescription>
               </Alert>
             )}
-            <div className="grid gap-2">
+            <div className="grid gap-2" data-tour="payments-form-kind">
               <Label>Concepto del pago</Label>
               <div className="inline-flex w-full rounded-lg border bg-muted/40 p-0.5">
                 {(
@@ -650,7 +651,7 @@ export function PaymentsPage() {
               </p>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div className="grid gap-2">
+              <div className="grid gap-2" data-tour="payments-form-method">
                 <Label htmlFor="pay-method">Medio de pago</Label>
                 <Select
                   items={(Object.keys(METHOD_META) as PaymentMethod[]).map(
@@ -728,7 +729,7 @@ export function PaymentsPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid gap-2">
+            <div className="grid gap-2" data-tour="payments-form-order">
               <Label htmlFor="pay-order">Envío (opcional)</Label>
               <Select
                 items={[
@@ -766,7 +767,7 @@ export function PaymentsPage() {
                 </p>
               )}
             </div>
-            <div className="grid gap-2">
+            <div className="grid gap-2" data-tour="payments-form-contact">
               <Label htmlFor="pay-contact">Cliente</Label>
               <Select
                 items={contacts.map((contact) => ({
@@ -791,7 +792,7 @@ export function PaymentsPage() {
               </Select>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div className="grid gap-2">
+              <div className="grid gap-2" data-tour="payments-form-amount">
                 <Label htmlFor="pay-amount">Monto (USD)</Label>
                 <Input
                   id="pay-amount"
@@ -850,7 +851,7 @@ export function PaymentsPage() {
               >
                 Cancelar
               </Button>
-              <Button type="submit" disabled={isSaving}>
+              <Button type="submit" disabled={isSaving} data-tour="payments-form-save">
                 {isSaving ? "Guardando…" : "Registrar"}
               </Button>
             </DialogFooter>

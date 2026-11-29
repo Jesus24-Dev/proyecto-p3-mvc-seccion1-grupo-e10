@@ -588,7 +588,7 @@ export function ContactsPage() {
             Papelera
           </Button>
         )}
-        <Button onClick={openCreate}>
+        <Button onClick={openCreate} data-tour="contacts-new">
           <Plus data-icon="inline-start" aria-hidden="true" />
           Registrar contacto
         </Button>
@@ -747,7 +747,7 @@ export function ContactsPage() {
                         onToggle={toggle}
                       />
                     </TableHead>
-                    <TableHead>Etiquetas</TableHead>
+                    <TableHead data-tour="contacts-tags-col">Etiquetas</TableHead>
                     <TableHead className="w-36 pr-6 text-right">
                       Acciones
                     </TableHead>
@@ -950,7 +950,7 @@ export function ContactsPage() {
       </Card>
 
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md" data-tour="contacts-form">
           <DialogHeader>
             <DialogTitle>
               {editingContact ? "Editar contacto" : "Registrar contacto"}
@@ -960,7 +960,7 @@ export function ContactsPage() {
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="grid gap-4">
-            <div className="grid gap-2">
+            <div className="grid gap-2" data-tour="contacts-form-email">
               <Label htmlFor="contact-user">Correo electrónico</Label>
               <Input
                 id="contact-user"
@@ -983,7 +983,7 @@ export function ContactsPage() {
               )}
             </div>
             {!editingContact && (
-              <div className="grid gap-2">
+              <div className="grid gap-2" data-tour="contacts-form-agency">
                 <Label htmlFor="contact-agency">Agencia</Label>
                 <Select
                   items={agencies.map((a) => ({ value: a.id, label: a.name }))}
@@ -1017,7 +1017,7 @@ export function ContactsPage() {
                 </p>
               </div>
             )}
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2" data-tour="contacts-form-name">
               <div className="grid gap-2">
                 <Label htmlFor="contact-first-name">Nombre</Label>
                 <Input
@@ -1049,7 +1049,7 @@ export function ContactsPage() {
                 />
               </div>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2" data-tour="contacts-form-id">
               <div className="grid gap-2">
                 <Label htmlFor="contact-document">Cédula / RIF</Label>
                 <Input
@@ -1124,7 +1124,7 @@ export function ContactsPage() {
               >
                 Cancelar
               </Button>
-              <Button type="submit" disabled={isSaving}>
+              <Button type="submit" disabled={isSaving} data-tour="contacts-form-save">
                 {isSaving
                   ? "Guardando…"
                   : editingContact

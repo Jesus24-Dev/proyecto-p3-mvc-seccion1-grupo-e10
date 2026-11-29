@@ -197,7 +197,7 @@ export function PackageTrackingPage() {
       </Button>
 
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div className="grid gap-1.5">
+        <div className="grid gap-1.5" data-tour="tracking-header">
           <div className="flex items-center gap-2">
             <code className="font-mono text-lg font-semibold tracking-tight">
               {tracking.tracking_code}
@@ -221,7 +221,7 @@ export function PackageTrackingPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => openDialog(true)}>
+          <Button variant="outline" onClick={() => openDialog(true)} data-tour="tracking-correction">
             <Pencil data-icon="inline-start" aria-hidden="true" />
             Registrar corrección
           </Button>
@@ -241,7 +241,7 @@ export function PackageTrackingPage() {
       </Card>
 
       {tracking.image_urls.length > 0 && (
-        <Card className="mb-6">
+        <Card className="mb-6" data-tour="tracking-photos">
           <CardHeader>
             <CardTitle>Fotos del paquete</CardTitle>
             <CardDescription>
@@ -269,7 +269,7 @@ export function PackageTrackingPage() {
       )}
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-        <Card>
+        <Card data-tour="tracking-timeline">
           <CardHeader>
             <CardTitle>Recorrido</CardTitle>
             <CardDescription>
@@ -282,7 +282,7 @@ export function PackageTrackingPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card data-tour="tracking-map">
           <CardHeader>
             <CardTitle>Mapa</CardTitle>
             <CardDescription>Ruta entre agencias.</CardDescription>

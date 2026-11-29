@@ -190,7 +190,7 @@ function TrackingCode({ code }: { code: string }) {
   }
 
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-1.5" data-tour="package-code">
       <Link
         to={`/admin/packages/${encodeURIComponent(code)}`}
         className="font-mono text-xs font-medium underline-offset-2 hover:text-primary hover:underline"

@@ -382,7 +382,7 @@ export function OrdersPage() {
         title="Envíos"
         description="Órdenes de la red: cliente, ruta entre agencias, montos y estado de cada encomienda."
       >
-        <Button onClick={openCreate} disabled={!canCreate}>
+        <Button onClick={openCreate} disabled={!canCreate} data-tour="orders-new">
           <Plus data-icon="inline-start" aria-hidden="true" />
           Registrar envío
         </Button>
@@ -562,6 +562,7 @@ export function OrdersPage() {
                               variant="ghost"
                               size="icon-sm"
                               aria-label={`Compartir envío ${order.description}`}
+                              data-tour="orders-share"
                               onClick={() => setOrderToShare(order)}
                             >
                               <Share2 aria-hidden="true" />
@@ -589,7 +590,7 @@ export function OrdersPage() {
       </Card>
 
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg" data-tour="orders-form">
           <DialogHeader>
             <DialogTitle>
               {editingOrder ? "Editar envío" : "Registrar envío"}
@@ -642,7 +643,7 @@ export function OrdersPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2" data-tour="orders-form-route">
               <div className="grid gap-2">
                 <Label htmlFor="order-origin">Agencia de origen</Label>
                 <Select
@@ -778,7 +779,7 @@ export function OrdersPage() {
               </div>
             </div>
             {!editingOrder && (
-              <div className="grid gap-3 border-t pt-4">
+              <div className="grid gap-3 border-t pt-4" data-tour="orders-form-packages">
                 <div className="flex items-center justify-between">
                   <div className="grid gap-0.5">
                     <Label>Paquetes</Label>
@@ -800,6 +801,7 @@ export function OrdersPage() {
                   <div
                     key={index}
                     className="grid gap-3 rounded-md border p-3 sm:grid-cols-[1fr_7rem_auto] sm:items-end"
+                    data-tour={index === 0 ? "orders-form-package-row" : undefined}
                   >
                     <div className="grid gap-2">
                       <Label htmlFor={`package-description-${index}`}>
@@ -834,7 +836,10 @@ export function OrdersPage() {
                         placeholder="1.50"
                       />
                     </div>
-                    <div className="grid gap-2 sm:col-span-2">
+                    <div
+                      className="grid gap-2 sm:col-span-2"
+                      data-tour={index === 0 ? "orders-form-recipient" : undefined}
+                    >
                       <Label htmlFor={`package-contact-${index}`}>
                         Destinatario
                       </Label>
@@ -895,7 +900,7 @@ export function OrdersPage() {
               >
                 Cancelar
               </Button>
-              <Button type="submit" disabled={isSaving}>
+              <Button type="submit" disabled={isSaving} data-tour="orders-form-save">
                 {isSaving
                   ? "Guardando…"
                   : editingOrder

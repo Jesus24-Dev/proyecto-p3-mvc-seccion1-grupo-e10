@@ -70,3 +70,24 @@
 .drl-tour .driver-popover-arrow-side-right.driver-popover-arrow { border-right-color: var(--popover); }
 .drl-tour .driver-popover-arrow-side-top.driver-popover-arrow { border-top-color: var(--popover); }
 .drl-tour .driver-popover-arrow-side-bottom.driver-popover-arrow { border-bottom-color: var(--popover); }
+
+/* Sugerencia de siguiente recorrido en el último paso. */
+.drl-tour .drl-tour-next {
+  display: block;
+  width: 100%;
+  margin-top: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-lg, 0.5rem);
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.drl-tour .drl-tour-next:hover,
+.drl-tour .drl-tour-next:focus-visible {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}

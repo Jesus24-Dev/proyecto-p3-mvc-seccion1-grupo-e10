@@ -6,7 +6,6 @@ import {
   BookUser,
   Boxes,
   Building2,
-  CircleHelp,
   Cog,
   LayoutDashboard,
   LogOut,
@@ -44,12 +43,15 @@ import { useTheme } from "@/context/ThemeContext";
 import { isNetworkAdmin, isSuperAdmin, roleLabel } from "@/lib/roles";
 import { useActiveAgency } from "@/context/AgencyContext";
 import { AgencySwitcher } from "@/components/layout/AgencySwitcher";
-import { useOnboarding } from "@/hooks/useOnboarding";
+import { useTours } from "@/hooks/useTours";
+import { HelpMenu } from "@/components/layout/HelpMenu";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 
 // Identificadores data-tour de los ítems del menú que usa el recorrido guiado.
 const NAV_TOUR_IDS: Record<string, string> = {
   "/admin/orders": "nav-orders",
+  "/admin/packages": "nav-packages",
+  "/admin/payments": "nav-payments",
   "/admin/pipeline": "nav-pipeline",
   "/admin/contacts": "nav-contacts",
   "/admin/automations": "nav-automations",
@@ -202,7 +204,7 @@ export function AppLayout() {
   const { mode, toggleMode } = useTheme();
   const { activeAgencyId } = useActiveAgency();
   const location = useLocation();
-  const startTour = useOnboarding(session?.user.id);
+  const { start: startTour, done: toursDone } = useTours(session?.user.id);
 
   // Rutas ocultas del menú según rol y vista activa.
   const hiddenNavPaths = useMemo(() => {
@@ -335,16 +337,7 @@ export function AppLayout() {
             )}
           </Button>
 
-          <Button
-            variant="ghost"
-            size="icon"
-            data-tour="tour-button"
-            title="Recorrido guiado"
-            aria-label="Recorrido guiado"
-            onClick={startTour}
-          >
-            <CircleHelp aria-hidden="true" />
-          </Button>
+          <HelpMenu done={toursDone} onStart={startTour} />
 
           <DropdownMenu>
             <DropdownMenuTrigger

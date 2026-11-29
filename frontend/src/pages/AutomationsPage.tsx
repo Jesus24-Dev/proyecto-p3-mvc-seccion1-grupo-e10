@@ -347,6 +347,7 @@ export function AutomationsPage() {
         </Button>
         <Button
           nativeButton={false}
+          data-tour="automations-new"
           render={<Link to="/admin/automations/editor/new" />}
         >
           <Plus data-icon="inline-start" aria-hidden="true" />
@@ -599,6 +600,8 @@ function AutomationRow({
   return (
     <Card
       ref={setNodeRef}
+      data-tour="automation-row"
+      data-automation-id={automation.id}
       style={
         transform
           ? { transform: CSS.Translate.toString(transform), zIndex: 10 }

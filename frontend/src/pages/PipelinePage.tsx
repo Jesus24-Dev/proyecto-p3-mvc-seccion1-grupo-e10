@@ -545,12 +545,14 @@ function StageColumn({
         "flex h-full w-72 shrink-0 flex-col rounded-xl border bg-muted/30 transition-colors",
         isOver && "border-primary/60 bg-primary/5",
       )}
+      data-tour="pipeline-stage"
     >
       <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2.5">
         <button
           type="button"
           onClick={onToggleCollapsed}
           aria-label={`Contraer columna ${stage.name}`}
+          data-tour="pipeline-collapse"
           aria-expanded={true}
           className="-ml-1 rounded-md p-1 text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
         >
@@ -614,6 +616,7 @@ function PackageCard({
       {...attributes}
       role="button"
       tabIndex={0}
+      data-tour="pipeline-card"
       onClick={() => onOpen(pkg)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {

@@ -1163,6 +1163,7 @@ export function AutomationEditorPage() {
           value={name}
           onChange={(event) => setName(event.target.value)}
           aria-label="Nombre de la automatización"
+          data-tour="editor-name"
           className="h-9 max-w-xs font-medium"
         />
         <label className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm text-muted-foreground select-none">
@@ -1217,6 +1218,7 @@ export function AutomationEditorPage() {
           {!isNew && (
             <Button
               variant="outline"
+              data-tour="editor-run"
               onClick={() => setRunOpen(true)}
               disabled={isTesting}
             >
@@ -1227,6 +1229,7 @@ export function AutomationEditorPage() {
           <span
             role="status"
             aria-live="polite"
+            data-tour="editor-autosave"
             className={`hidden text-xs sm:inline ${
               autosave.status === "error"
                 ? "text-destructive"
@@ -1300,6 +1303,7 @@ export function AutomationEditorPage() {
             key={tab.id}
             type="button"
             role="tab"
+            data-tour={`editor-tab-${tab.id}`}
             aria-selected={view === tab.id}
             onClick={() => setView(tab.id)}
             className={cn(

@@ -101,7 +101,7 @@ export function PublicTrackingPage() {
         </span>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex gap-2">
+      <form onSubmit={handleSubmit} className="flex gap-2" data-tour="public-tracking-search">
         <div className="relative flex-1">
           <Search
             className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"

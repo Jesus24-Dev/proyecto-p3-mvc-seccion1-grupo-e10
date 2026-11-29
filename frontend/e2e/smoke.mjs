@@ -94,11 +94,12 @@ try {
   rec('2-reload', autoStart ? 'FAIL' : 'OK', 'tour auto-started again=' + autoStart);
 
   step = '2-help-button';
-  const help = page.locator('[aria-label="Recorrido guiado"]').first();
+  const help = page.locator('[aria-label="Centro de ayuda"]').first();
   const helpCount = await help.count();
   let helpStarted = false;
   if (helpCount) {
     await help.click();
+    await page.getByRole('menuitem', { name: /Repetir bienvenida/ }).click();
     helpStarted = await page.locator('.driver-popover').first()
       .waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false);
   }

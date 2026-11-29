@@ -97,6 +97,7 @@ export function StepNodeComponent({ id, data, selected }: NodeProps<StepNode>) {
   return (
     <div className="flex flex-col items-center">
       <div
+        data-tour={isTrigger ? "node-trigger" : "node-step"}
         className={cn(
           "group/node relative w-60 rounded-xl border bg-background p-3 shadow-sm transition-all",
           selected && "border-ring ring-3 ring-ring/30",

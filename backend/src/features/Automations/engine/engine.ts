@@ -43,14 +43,18 @@ type Snapshot = {
 export class AutomationEngine {
   // Enganche opcional para encadenar el disparador tag_added cuando un paso
   // "agregar etiqueta" aplica una etiqueta nueva (lo cablea el index del motor).
-  private tagAddedHook: ((contactId: string, tag: string) => void) | null = null;
+  private tagAddedHook:
+    | ((contactId: string, tag: string, originAutomationId: string) => void)
+    | null = null;
 
   constructor(
     private runRepo: AutomationRunRepository,
     private automationRepo: AutomationRepository,
   ) {}
 
-  setTagAddedHook(hook: (contactId: string, tag: string) => void): void {
+  setTagAddedHook(
+    hook: (contactId: string, tag: string, originAutomationId: string) => void,
+  ): void {
     this.tagAddedHook = hook;
   }
 
@@ -281,7 +285,11 @@ export class AutomationEngine {
         ctx.contactId &&
         this.tagAddedHook
       ) {
-        this.tagAddedHook(ctx.contactId, (node.data.tag ?? "").trim());
+        this.tagAddedHook(
+          ctx.contactId,
+          (node.data.tag ?? "").trim(),
+          run.automation_id,
+        );
       }
 
       const nextId = nextNodeId(def, node.id, exec.branchId);

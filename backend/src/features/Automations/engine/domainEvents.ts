@@ -18,8 +18,22 @@ async function activeAutomationsFor(triggerKind: string) {
 async function fireForContact(
   triggerKind: string,
   contactId: string | null,
+  // Flujo que causó el evento (si lo causó un paso de un flujo). Ese flujo no
+  // se reinscribe a sí mismo: ver fireTagAdded.
+  originAutomationId?: string,
+  matchesTrigger?: (data: Record<string, unknown>) => boolean,
 ): Promise<void> {
-  const matches = await activeAutomationsFor(triggerKind);
+  const all = await activeAutomationsFor(triggerKind);
+  const matches = all.filter((automation) => {
+    if (originAutomationId && automation.id === originAutomationId) {
+      return false;
+    }
+    if (!matchesTrigger) {
+      return true;
+    }
+    const node = triggerNode(parseDefinition(automation.definition));
+    return matchesTrigger((node?.data ?? {}) as Record<string, unknown>);
+  });
   for (const automation of matches) {
     await engine.enroll({
       automationId: automation.id,
@@ -36,8 +50,23 @@ export function fireContactCreated(contactId: string): Promise<void> {
   return fireForContact("contact_created", contactId);
 }
 
-export function fireTagAdded(contactId: string, _tag: string): Promise<void> {
-  return fireForContact("tag_added", contactId);
+// Un flujo no puede reinscribir a un contacto por un evento que causó su
+// propia ejecución. El guard findActiveRun no basta: la ejecución de B puede
+// estar ya COMPLETED cuando llega su propio tag_added (el gancho es asíncrono)
+// y se colaría una segunda ejecución. Por eso el evento lleva el flujo de
+// origen y ese flujo lo ignora. Un tag_added externo, o causado por otro flujo,
+// sí inscribe. Si el disparador define una etiqueta (data.tag), solo coincide
+// esa etiqueta.
+export function fireTagAdded(
+  contactId: string,
+  tag: string,
+  originAutomationId?: string,
+): Promise<void> {
+  const applied = tag.trim().toLowerCase();
+  return fireForContact("tag_added", contactId, originAutomationId, (data) => {
+    const wanted = typeof data.tag === "string" ? data.tag.trim().toLowerCase() : "";
+    return !wanted || wanted === applied;
+  });
 }
 
 export async function firePackageDelivered(packageId: string): Promise<void> {

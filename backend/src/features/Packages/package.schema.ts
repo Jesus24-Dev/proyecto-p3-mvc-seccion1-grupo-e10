@@ -11,7 +11,9 @@ export const CreatePackageSchema = z.object({
       message: "El peso debe ser mayor que cero.",
     }),
     dimensions: z.optional(z.string()),
-    // Fotos del paquete (URLs o data-URIs).
+    // Fotos del paquete: URLs públicas devueltas por Vercel Blob
+    // (POST /uploads/images). Se acepta cualquier cadena por compatibilidad
+    // con registros antiguos que aún guardan data-URIs en base64.
     image_urls: z.optional(z.array(z.string())),
     contact_id: z.guid({
       message: "Ingrese un ID de contacto válido",

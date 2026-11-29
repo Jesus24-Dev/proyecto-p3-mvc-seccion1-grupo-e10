@@ -22,6 +22,7 @@ import { NotificationRoutes } from "./features/Notifications";
 import { ConfigRoutes, PipelineStageRoutes } from "./features/Config";
 import { RoleRoutes } from "./features/Roles";
 import { SmartListRoutes } from "./features/SmartLists";
+import { UploadRoutes } from "./features/Uploads";
 import { startScheduler } from "./features/Automations/engine/index.js";
 
 dotenv.config();
@@ -57,6 +58,7 @@ app.use("/config", ConfigRoutes);
 app.use("/pipeline-stages", PipelineStageRoutes);
 app.use("/roles", RoleRoutes);
 app.use("/smart-lists", SmartListRoutes);
+app.use("/uploads", UploadRoutes);
 
 // Motor de automatizaciones: despierta las esperas vencidas y las avanza.
 startScheduler();

@@ -5,13 +5,14 @@ import {
   Check,
   Copy,
   ImageIcon,
+  Loader2,
   Pencil,
   Route,
   Plus,
   Search,
   Trash2,
 } from "lucide-react";
-import { contactsApi, ordersApi, packagesApi, usersApi } from "@/api";
+import { contactsApi, ordersApi, packagesApi, uploadsApi, usersApi } from "@/api";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PackageStatusPill } from "@/components/shared/pills";
@@ -110,11 +111,12 @@ function parseDimensions(value: string): {
   };
 }
 
-// Lee un archivo de imagen y lo reduce (máx 1600px, JPEG 0.8) antes de
-// convertirlo a data-URI, para no guardar fotos de varios MB en la base.
+// Reduce un archivo de imagen (máx 1600px, JPEG 0.8) antes de subirlo a Vercel
+// Blob, para no cargar fotos de varios MB. Devuelve un File listo para enviar;
+// si la imagen ya es pequeña, conserva el original tal cual.
 const MAX_IMAGE_DIMENSION = 1600;
 
-function readAsDataUrl(file: File): Promise<string> {
+function resizeImage(file: File): Promise<File> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -124,9 +126,8 @@ function readAsDataUrl(file: File): Promise<string> {
           1,
           MAX_IMAGE_DIMENSION / Math.max(img.width, img.height),
         );
-        // Si ya es pequeña, conserva el original tal cual.
         if (scale >= 1) {
-          resolve(String(reader.result));
+          resolve(file);
           return;
         }
         const canvas = document.createElement("canvas");
@@ -134,11 +135,22 @@ function readAsDataUrl(file: File): Promise<string> {
         canvas.height = Math.round(img.height * scale);
         const ctx = canvas.getContext("2d");
         if (!ctx) {
-          resolve(String(reader.result));
+          resolve(file);
           return;
         }
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", 0.8));
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) {
+              resolve(file);
+              return;
+            }
+            const name = `${file.name.replace(/\.[^.]+$/, "")}.jpg`;
+            resolve(new File([blob], name, { type: "image/jpeg" }));
+          },
+          "image/jpeg",
+          0.8,
+        );
       };
       img.onerror = () => reject(new Error("No se pudo procesar la imagen."));
       img.src = String(reader.result);
@@ -227,6 +239,7 @@ export function PackagesPage() {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const [packageToDelete, setPackageToDelete] = useState<Package | null>(null);
   const [notice, setNotice] = useState<{
     text: string;
@@ -370,18 +383,27 @@ export function PackagesPage() {
 
   async function addImages(files: FileList | null) {
     if (!files || files.length === 0) return;
+    setIsUploading(true);
+    setFormError(null);
     try {
+      // Reduce cada imagen y la sube a Vercel Blob; guarda la URL pública.
       const urls = await Promise.all(
         Array.from(files)
           .filter((f) => f.type.startsWith("image/"))
-          .map(readAsDataUrl),
+          .map(async (file) => {
+            const resized = await resizeImage(file);
+            const { url } = await uploadsApi.image(resized);
+            return url;
+          }),
       );
       setForm((current) => ({
         ...current,
         image_urls: [...current.image_urls, ...urls],
       }));
     } catch {
-      setFormError("No se pudo cargar una de las imágenes.");
+      setFormError("No se pudo subir una de las imágenes. Intenta de nuevo.");
+    } finally {
+      setIsUploading(false);
     }
   }
 
@@ -787,16 +809,24 @@ export function PackagesPage() {
                 ))}
                 <label
                   htmlFor="package-images"
-                  className="flex size-16 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+                  aria-disabled={isUploading}
+                  className="flex size-16 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground aria-disabled:pointer-events-none aria-disabled:opacity-60"
                 >
-                  <Plus className="size-4" aria-hidden="true" />
-                  <span className="text-[10px]">Añadir</span>
+                  {isUploading ? (
+                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Plus className="size-4" aria-hidden="true" />
+                  )}
+                  <span className="text-[10px]">
+                    {isUploading ? "Subiendo…" : "Añadir"}
+                  </span>
                 </label>
                 <input
                   id="package-images"
                   type="file"
                   accept="image/*"
                   multiple
+                  disabled={isUploading}
                   className="sr-only"
                   onChange={(event) => {
                     void addImages(event.target.files);
@@ -1038,7 +1068,7 @@ export function PackagesPage() {
               >
                 Cancelar
               </Button>
-              <Button type="submit" disabled={isSaving}>
+              <Button type="submit" disabled={isSaving || isUploading}>
                 {isSaving
                   ? "Guardando…"
                   : editingPackage

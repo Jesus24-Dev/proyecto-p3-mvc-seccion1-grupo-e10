@@ -371,6 +371,21 @@ export const packagesApi = {
     }),
 };
 
+export const uploadsApi = {
+  // Sube una imagen (una por llamada) a Vercel Blob a través del backend y
+  // devuelve su URL pública. El archivo viaja como cuerpo binario crudo; se
+  // fija el Content-Type para que `request` no lo trate como JSON.
+  image: (file: File) =>
+    request<{ url: string }>(
+      `/uploads/images?filename=${encodeURIComponent(file.name)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+        body: file,
+      },
+    ),
+};
+
 export const pipelineStagesApi = {
   list: () => request<PipelineStage[]>("/pipeline-stages"),
   create: (payload: CreateStagePayload) =>

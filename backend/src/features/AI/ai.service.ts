@@ -21,6 +21,16 @@ export class AiServiceError extends Error {
 // Tipos de paso válidos que la IA puede proponer (sin ramificación por ahora).
 // Los pasos de mensajería distintos del correo solo se ofrecen si su canal está
 // habilitado (ENABLED_CHANNELS en ../Automations/engine/channels.ts).
+// Disparadores que el motor sabe atender (ver Automations/engine/domainEvents.ts).
+const ALLOWED_TRIGGERS = [
+  "contact_created",
+  "package_delivered",
+  "order_completed",
+  "package_stage_changed",
+  "tag_added",
+  "manual",
+] as const;
+
 const ALLOWED_STEP_KINDS: readonly AllowedKind[] = [
   "wait",
   "send_email",
@@ -101,22 +111,34 @@ export class AiService {
   }> {
     const system = [
       "Eres un asistente que diseña automatizaciones para Dr Logistics (logística).",
-      "Devuelve SOLO un objeto JSON con: name (string) y steps (array).",
+      "Devuelve SOLO un objeto JSON con: name (string), trigger (string) y steps (array).",
+      "trigger es el evento que inicia el flujo; elige UNO de: " +
+        "contact_created (se registra un contacto), package_delivered (un paquete se entrega), " +
+        "order_completed (un envío se completa), package_stage_changed (un paquete cambia de etapa), " +
+        "tag_added (se agrega una etiqueta al contacto), manual (se ejecuta a mano).",
       "Cada step es un objeto con 'kind' y sus campos. Tipos permitidos y campos:",
       "- wait: { amount:number, unit:'minutes'|'hours'|'days' }",
       "- send_email: { subject:string, body:string }",
       ...enabledMessagingKinds().map((kind) => `- ${kind}: { message:string }`),
       "- add_tag: { tag:string }",
       "- send_webhook: { url:string, method:'POST'|'GET' }",
-      "La secuencia es LINEAL (sin ramificaciones). No incluyas el disparador; se agrega automáticamente.",
+      "La secuencia es LINEAL (sin ramificaciones). No incluyas el disparador dentro de steps.",
       "Usa variables entre dobles llaves cuando aplique: {{nombre}}, {{tracking}}.",
       "Máximo 6 pasos. Responde en español. Solo el JSON.",
     ].join(" ");
     const raw = await callModel(system, prompt);
     const parsed = parseJson<{
       name?: string;
+      trigger?: string;
       steps?: Array<Record<string, unknown>>;
     }>(raw);
+    // El modelo elige el disparador; si devuelve uno desconocido, se usa
+    // "contacto creado" como valor seguro.
+    const trigger = (ALLOWED_TRIGGERS as readonly string[]).includes(
+      String(parsed.trigger),
+    )
+      ? String(parsed.trigger)
+      : "contact_created";
 
     const steps = Array.isArray(parsed.steps) ? parsed.steps.slice(0, 6) : [];
     // Nodo disparador siempre primero.
@@ -130,7 +152,7 @@ export class AiService {
         id: "n0",
         type: "step",
         position: { x: 320, y: 40 },
-        data: { kind: "trigger", trigger: "contact_created" },
+        data: { kind: "trigger", trigger },
       },
     ];
 

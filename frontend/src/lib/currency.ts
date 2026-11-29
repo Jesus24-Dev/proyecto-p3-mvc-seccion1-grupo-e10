@@ -6,6 +6,11 @@ const usdFormatter = new Intl.NumberFormat("es-VE", {
   maximumFractionDigits: 2,
 });
 
+/** "USD 120,00". */
+export function formatUsd(usd: number): string {
+  return `USD ${usdFormatter.format(usd)}`;
+}
+
 /** USD → Bs, o null si no hay tasa configurada. */
 export function toBs(usd: number, bsRate: number): number | null {
   return Number.isFinite(bsRate) && bsRate > 0 ? usd * bsRate : null;

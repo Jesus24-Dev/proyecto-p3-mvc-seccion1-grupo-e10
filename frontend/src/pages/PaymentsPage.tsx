@@ -60,7 +60,7 @@ import {
 import { useMutationHandler, usePageData } from "@/hooks/usePageData";
 import { ariaSort, SortButton, useSortable } from "@/hooks/useSortable";
 import { formatDate } from "@/lib/format";
-import { formatBs, formatUsdWithBs } from "@/lib/currency";
+import { formatBs, formatUsd, formatUsdWithBs } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import type {
   Payment,
@@ -360,12 +360,16 @@ export function PaymentsPage() {
         <SummaryTile
           label="Pagos pendientes"
           value={String(totals.pending)}
-          hint={`${formatAmount(totals.pendingAmount)} por validar`}
+          hint={`${formatUsd(totals.pendingAmount)} por validar`}
         />
         <SummaryTile
           label="Ingresos validados"
-          value={formatAmount(totals.approvedAmount)}
-          hint="Pagos aprobados"
+          value={formatUsd(totals.approvedAmount)}
+          hint={
+            formatBs(totals.approvedAmount, bsRate)
+              ? `≈ ${formatBs(totals.approvedAmount, bsRate)} · pagos aprobados`
+              : "Pagos aprobados"
+          }
         />
         <SummaryTile
           label="Total de registros"
@@ -526,7 +530,14 @@ export function PaymentsPage() {
                         </span>
                       </TableCell>
                       <TableCell className="hidden tabular-nums md:table-cell">
-                        {formatAmount(payment.amount)}
+                        <span className="block">
+                          {formatUsd(payment.amount)}
+                        </span>
+                        {formatBs(payment.amount, bsRate) && (
+                          <span className="block text-xs text-muted-foreground">
+                            {formatBs(payment.amount, bsRate)}
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell className="hidden text-muted-foreground tabular-nums lg:table-cell">
                         {formatDate(payment.paid_at)}

@@ -199,3 +199,31 @@ export function requireSuperAdmin(
   }
   return next();
 }
+
+/**
+ * Exige un administrador de red (ADMIN o SUPERADMIN). Los roles de subcuenta
+ * (DISTRIBUTOR) NO pasan: no pueden gestionar recursos globales como agencias,
+ * usuarios, roles, configuración del sistema, auditoría, membresías ni las
+ * etapas del pipeline. Debe encadenarse DESPUÉS de `requireAdmin` en la ruta.
+ */
+export function requireNetworkAdmin(
+  request: Request,
+  response: Response<ErrorResponse>,
+  next: NextFunction,
+) {
+  const authUser = getAuthUser(request);
+  if (!authUser) {
+    return response.status(401).json({
+      status: "error",
+      message: "Necesitas iniciar sesión para acceder a este recurso.",
+    });
+  }
+  if (authUser.role !== roles.ADMIN && authUser.role !== roles.SUPERADMIN) {
+    return response.status(403).json({
+      status: "error",
+      message:
+        "Tu cuenta de subcuenta no tiene permiso para gestionar recursos de la red. Contacta a un administrador.",
+    });
+  }
+  return next();
+}

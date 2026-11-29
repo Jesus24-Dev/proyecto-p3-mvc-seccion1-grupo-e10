@@ -22,3 +22,12 @@ export function roleLabel(role: UserRole) {
 export function isSuperAdmin(role: UserRole | undefined | null): boolean {
   return role === "SUPERADMIN";
 }
+
+/**
+ * Administrador de red: ve y gestiona recursos globales (usuarios, agencias,
+ * roles, configuración, auditoría). Los roles de subcuenta (p. ej. Distribuidor)
+ * no acceden a esas secciones.
+ */
+export function isNetworkAdmin(role: UserRole | undefined | null): boolean {
+  return role === "ADMIN" || role === "SUPERADMIN";
+}

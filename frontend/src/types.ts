@@ -485,6 +485,8 @@ export interface Automation {
   folder: string;
   is_active: boolean;
   definition: AutomationDefinition;
+  /** Agencia (subcuenta) dueña del flujo; null = global/heredado. */
+  agency_id: string | null;
   created_at: string;
   updated_at: string;
 }

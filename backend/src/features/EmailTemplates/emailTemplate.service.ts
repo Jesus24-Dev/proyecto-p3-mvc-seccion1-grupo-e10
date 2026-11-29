@@ -22,6 +22,10 @@ export class EmailTemplateService {
     return await this.repository.findAll();
   }
 
+  async getById(id: string) {
+    return await this.repository.findById(id);
+  }
+
   async create(body: CreateEmailTemplateBody) {
     try {
       return await this.repository.create(body);

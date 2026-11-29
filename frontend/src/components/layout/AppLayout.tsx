@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   Banknote,
@@ -40,7 +40,8 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
-import { roleLabel } from "@/lib/roles";
+import { isNetworkAdmin, isSuperAdmin, roleLabel } from "@/lib/roles";
+import { useActiveAgency } from "@/context/AgencyContext";
 import { AgencySwitcher } from "@/components/layout/AgencySwitcher";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 
@@ -94,17 +95,37 @@ function BrandMark({ collapsed = false }: { collapsed?: boolean }) {
   );
 }
 
+// Recursos de RED (ADMIN o SUPERADMIN): usuarios, agencias, auditoría.
+const NETWORK_ADMIN_PATHS = new Set([
+  "/admin/users",
+  "/admin/agencies",
+  "/admin/audit",
+]);
+// Solo SUPERADMIN: roles y permisos, diagrama del modelo, configuración.
+const SUPERADMIN_ONLY_PATHS = new Set([
+  "/admin/roles",
+  "/admin/diagram",
+  "/admin/configuration",
+]);
+// Herramientas por subcuenta: solo tienen sentido con una subcuenta activa
+// (en "Todas las agencias" se ocultan). Las etiquetas son un catálogo por sede.
+const SUBACCOUNT_ONLY_PATHS = new Set(["/admin/tags"]);
+
 function NavigationList({
   onNavigate,
   collapsed = false,
+  hiddenPaths,
 }: {
   onNavigate?: () => void;
   collapsed?: boolean;
+  hiddenPaths: Set<string>;
 }) {
   return (
     <nav aria-label="Secciones del panel" className="flex flex-col gap-1 px-3">
       {NAV_GROUPS.map((group) => {
-        const items = navigationItems.filter((item) => item.group === group);
+        const items = navigationItems.filter(
+          (item) => item.group === group && !hiddenPaths.has(item.to),
+        );
         if (items.length === 0) {
           return null;
         }
@@ -168,7 +189,28 @@ const FULL_BLEED_PREFIXES = ["/admin/conversations", "/admin/automations"];
 export function AppLayout() {
   const { session, logout } = useAuth();
   const { mode, toggleMode } = useTheme();
+  const { activeAgencyId } = useActiveAgency();
   const location = useLocation();
+
+  // Rutas ocultas del menú según rol y vista activa.
+  const hiddenNavPaths = useMemo(() => {
+    const role = session?.user.role;
+    const inSubaccount = Boolean(activeAgencyId);
+    const hidden = new Set<string>();
+    // Recursos de red: solo ADMIN/SUPERADMIN y solo en "Todas las agencias".
+    if (inSubaccount || !isNetworkAdmin(role)) {
+      NETWORK_ADMIN_PATHS.forEach((path) => hidden.add(path));
+    }
+    // Roles, diagrama y configuración: solo SUPERADMIN (y no en subcuenta).
+    if (inSubaccount || !isSuperAdmin(role)) {
+      SUPERADMIN_ONLY_PATHS.forEach((path) => hidden.add(path));
+    }
+    // Herramientas por subcuenta (etiquetas): ocultas en la vista agregada.
+    if (!inSubaccount) {
+      SUBACCOUNT_ONLY_PATHS.forEach((path) => hidden.add(path));
+    }
+    return hidden;
+  }, [session?.user.role, activeAgencyId]);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(
     () =>
@@ -209,7 +251,10 @@ export function AppLayout() {
       >
         <BrandMark collapsed={isCollapsed} />
         <div className="min-h-0 flex-1 overflow-y-auto py-3">
-          <NavigationList collapsed={isCollapsed} />
+          <NavigationList
+            collapsed={isCollapsed}
+            hiddenPaths={hiddenNavPaths}
+          />
         </div>
       </aside>
 
@@ -233,7 +278,10 @@ export function AppLayout() {
                 <SheetTitle className="sr-only">Navegación</SheetTitle>
                 <BrandMark />
                 <div className="py-3">
-                  <NavigationList onNavigate={() => setIsMobileNavOpen(false)} />
+                  <NavigationList
+                    onNavigate={() => setIsMobileNavOpen(false)}
+                    hiddenPaths={hiddenNavPaths}
+                  />
                 </div>
               </SheetContent>
             </Sheet>

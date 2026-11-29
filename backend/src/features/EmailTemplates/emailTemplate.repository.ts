@@ -23,6 +23,13 @@ export class EmailTemplateRepository {
     });
   }
 
+  async findById(id: string): Promise<EmailTemplateEntity | null> {
+    return await prisma.email_templates.findUnique({
+      where: { id: id },
+      select: templateSelect,
+    });
+  }
+
   async create(body: CreateEmailTemplateBody): Promise<EmailTemplateEntity> {
     return await prisma.email_templates.create({
       data: {

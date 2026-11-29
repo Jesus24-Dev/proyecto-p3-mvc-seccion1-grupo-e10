@@ -18,7 +18,7 @@ import {
   type Channel,
 } from "./engine/providers.js";
 import { sendEmail } from "../../shared/mailer.js";
-import { resolveAgencyScope } from "../Auth/agencyScope.js";
+import { resolveAgencyScope, resolveWriteScope, scopeAllowsAgency } from "../Auth/agencyScope.js";
 
 export class AutomationController {
     constructor(private automationService: AutomationService) {}
@@ -45,6 +45,12 @@ export class AutomationController {
             // Asigna la subcuenta activa (si hay una) como dueña del flujo.
             const scope = await resolveAgencyScope(req);
             const agencyId = !scope.all && scope.ids.length === 1 ? scope.ids[0] : null;
+            // Un usuario de subcuenta debe crear el flujo dentro de una de SUS
+            // agencias; sin subcuenta seleccionada no puede crear un flujo global.
+            const writeScope = await resolveWriteScope(req);
+            if (!writeScope.all && !scopeAllowsAgency(writeScope, agencyId)) {
+                return res.status(403).json({"status": "error", "message": "Selecciona una subcuenta para crear la automatización."})
+            }
             const automation = await this.automationService.createAutomation(req.body, agencyId);
             return res.status(201).json(automation);
         } catch (error) {
@@ -99,6 +105,16 @@ export class AutomationController {
     public updateAutomation = async (req: Request<{id: string}, {}, CreateAutomationBody>, res: Response<AutomationResponse | ErrorResponse>) => {
         try {
             const {id} = req.params;
+            const existing = await this.automationService.getAutomationById(id);
+            if (!existing) {
+                return res.status(404).json({"status": "error", "message": "La automatización solicitada no existe."})
+            }
+            // Solo se puede editar un flujo de una de las agencias del usuario
+            // (los flujos sin agencia solo los editan ADMIN/SUPERADMIN).
+            const scope = await resolveWriteScope(req);
+            if (!scopeAllowsAgency(scope, existing.agency_id)) {
+                return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
+            }
             const automation = await this.automationService.updateAutomation(id, req.body);
             return res.status(200).json(automation);
         } catch (error) {
@@ -127,6 +143,14 @@ export class AutomationController {
     public runAutomation = async (req: Request<{id: string}, {}, RunAutomationBody>, res: Response) => {
         try {
             const {id} = req.params;
+            const existing = await this.automationService.getAutomationById(id);
+            if (!existing) {
+                return res.status(404).json({"status": "error", "message": "La automatización solicitada no existe."})
+            }
+            const scope = await resolveWriteScope(req);
+            if (!scopeAllowsAgency(scope, existing.agency_id)) {
+                return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
+            }
             let contactId = req.body?.contact_id ?? null;
             if (!contactId) {
                 contactId = await runRepo.findSampleContactId();
@@ -179,6 +203,13 @@ export class AutomationController {
     public retryRun = async (req: Request<{id: string, runId: string}, {}, {mode?: string}>, res: Response) => {
         try {
             const {runId} = req.params;
+            // La ejecución pertenece a un flujo: valida el alcance sobre su agencia.
+            const run = await runRepo.getRun(runId);
+            const automation = run ? await this.automationService.getAutomationById(run.automation_id) : null;
+            const scope = await resolveWriteScope(req);
+            if (!scopeAllowsAgency(scope, automation?.agency_id)) {
+                return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
+            }
             const mode = req.body?.mode === "full" ? "full" : "failed";
             const result = await this.automationService.retryRun(runId, mode);
             return res.status(202).json(result);
@@ -248,6 +279,14 @@ export class AutomationController {
     public deleteAutomation = async (req: Request<{id: string}, {}>, res: Response<ErrorResponse>) => {
         try {
             const {id} = req.params;
+            const existing = await this.automationService.getAutomationById(id);
+            if (!existing) {
+                return res.status(404).json({"status": "error", "message": "No se pudo eliminar: la automatización no existe o ya fue eliminada."})
+            }
+            const scope = await resolveWriteScope(req);
+            if (!scopeAllowsAgency(scope, existing.agency_id)) {
+                return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
+            }
             await this.automationService.deleteAutomation(id);
             return res.status(204).json();
         } catch (error) {

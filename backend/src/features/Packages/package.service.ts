@@ -36,6 +36,16 @@ export class PackageService {
     return await this.packageRepository.findById(id);
   }
 
+  /** Agencia dueña de un contacto (para autorizar por alcance de escritura). */
+  async getContactAgencyId(contactId: string) {
+    return await this.packageRepository.findContactAgencyId(contactId);
+  }
+
+  /** Agencia dueña del contacto de un paquete (para el alcance de escritura). */
+  async getPackageAgencyId(id: string) {
+    return await this.packageRepository.findAgencyIdByPackageId(id);
+  }
+
   /** Rastreo completo por código (admin): 404 si no existe. */
   async getPackageByTrackingCode(code: string): Promise<TrackingResponse> {
     const tracking = await this.packageRepository.findByTrackingCode(code);

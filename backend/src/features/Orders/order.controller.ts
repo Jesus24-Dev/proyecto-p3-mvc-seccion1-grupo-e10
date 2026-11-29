@@ -4,7 +4,7 @@ import type { OrderResponse } from './order.types';
 import type { ErrorResponse } from '../../shared/error.responses.types';
 import type { CreateOrderBody } from './order.schema';
 import { fireOrderCompleted, safeFire } from '../Automations/engine/index.js';
-import { resolveAgencyScope } from '../Auth/agencyScope.js';
+import { resolveAgencyScope, resolveWriteScope, scopeAllowsAnyAgency } from '../Auth/agencyScope.js';
 
 export class OrderController {
     constructor (private orderService: OrderService){}
@@ -28,6 +28,11 @@ export class OrderController {
 
     public createOrder = async (req: Request<{}, {}, CreateOrderBody>, res: Response<OrderResponse | ErrorResponse>) => {
         const body = req.body
+        // El usuario solo puede crear envíos que toquen una de sus agencias.
+        const scope = await resolveWriteScope(req);
+        if (!scopeAllowsAnyAgency(scope, [body.origin_agency_id, body.destination_agency_id])) {
+            return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
+        }
         try {
             const order = await this.orderService.createOrder({
                 user_id: body.user_id,
@@ -47,6 +52,24 @@ export class OrderController {
     public updateOrder = async (req: Request<{id: string}, {}>, res: Response<OrderResponse | ErrorResponse>) => {
         try {
             const {id} = req.params;
+            const existing = await this.orderService.getOrderById(id);
+            if (!existing) {
+                return res.status(404).json({"status": "error", "message": "La orden solicitada no existe."})
+            }
+            // El envío actual debe tocar una de las agencias del usuario...
+            const scope = await resolveWriteScope(req);
+            if (!scopeAllowsAnyAgency(scope, [existing.origin_agency_id, existing.destination_agency_id])) {
+                return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
+            }
+            // ...y si se reasigna origen/destino, el nuevo par también.
+            const body = req.body as { origin_agency_id?: string; destination_agency_id?: string };
+            if (body.origin_agency_id || body.destination_agency_id) {
+                const nextOrigin = body.origin_agency_id ?? existing.origin_agency_id;
+                const nextDestination = body.destination_agency_id ?? existing.destination_agency_id;
+                if (!scopeAllowsAnyAgency(scope, [nextOrigin, nextDestination])) {
+                    return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
+                }
+            }
             const order = await this.orderService.updateOrder(id, req.body);
             // Dispara las automatizaciones que escuchan "envío completado".
             if ((req.body as { status?: string })?.status === "COMPLETED") {
@@ -61,6 +84,14 @@ export class OrderController {
     public deleteOrder = async (req: Request<{id: string}, {}>, res: Response<ErrorResponse>) => {
         try {
             const {id} = req.params;
+            const existing = await this.orderService.getOrderById(id);
+            if (!existing) {
+                return res.status(404).json({"status": "error", "message": "La orden solicitada no existe."})
+            }
+            const scope = await resolveWriteScope(req);
+            if (!scopeAllowsAnyAgency(scope, [existing.origin_agency_id, existing.destination_agency_id])) {
+                return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
+            }
             await this.orderService.deleteOrder(id);
             return res.status(204).json();
         } catch (error){

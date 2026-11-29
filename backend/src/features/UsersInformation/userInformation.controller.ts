@@ -4,7 +4,7 @@ import type { UserInformationResponse } from './userInformation.types.js';
 import type { ErrorResponse } from '../../shared/error.responses.types.js';
 import type { CreateUserInformationBody } from './userInformation.schema.js';
 import { recordAudit } from '../Audit/audit.helper.js';
-import { resolveAgencyScope } from '../Auth/agencyScope.js';
+import { resolveAgencyScope, resolveWriteScope, scopeAllowsAgency } from '../Auth/agencyScope.js';
 import { fireContactCreated, fireTagAdded, safeFire } from '../Automations/engine/index.js';
 
 export class UserInformationController {
@@ -39,6 +39,11 @@ export class UserInformationController {
     }
 
     public createUserInformation = async (req: Request<{}, {}, CreateUserInformationBody>, res: Response<UserInformationResponse | ErrorResponse>) => {
+        // Un usuario acotado debe indicar una de SUS agencias como dueña del contacto.
+        const scope = await resolveWriteScope(req);
+        if (!scopeAllowsAgency(scope, req.body.agency_id)) {
+            return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
+        }
         try {
             const userInformation = await this.userInformationService.createUserInformation(req.body);
             await recordAudit(req, {
@@ -46,6 +51,7 @@ export class UserInformationController {
                 entity: "client",
                 entity_id: userInformation?.id ?? null,
                 detail: `Creó el cliente ${userInformation?.first_name ?? ""} ${userInformation?.last_name ?? ""}`.trim(),
+                agency_id: req.body.agency_id ?? null,
             });
             // Dispara las automatizaciones que escuchan "contacto creado".
             if (userInformation?.id) {
@@ -70,6 +76,18 @@ export class UserInformationController {
     public updateUserInformationUsingUserId = async (req: Request<{user_id: string}, {}, Omit<CreateUserInformationBody, "id" | "user_id">>, res: Response<UserInformationResponse | ErrorResponse>) => {
         try {
             const {user_id} = req.params;
+            const existing = await this.userInformationService.getUserInformationByUserId(user_id);
+            if (!existing) {
+                return res.status(404).json({"status": "error", "message": "El usuario indicado no tiene información de contacto registrada."})
+            }
+            // La agencia dueña del contacto (y la nueva, si se reasigna) debe estar en el alcance.
+            const scope = await resolveWriteScope(req);
+            if (!scopeAllowsAgency(scope, existing.agency_id)) {
+                return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
+            }
+            if (req.body.agency_id && !scopeAllowsAgency(scope, req.body.agency_id)) {
+                return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
+            }
             const user = await this.userInformationService.updateUserInformationUsingUserId(user_id, req.body);
             return res.status(200).json(user);
         } catch (error){

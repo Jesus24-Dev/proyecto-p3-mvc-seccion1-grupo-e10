@@ -20,6 +20,16 @@ export class PaymentService {
     return await this.paymentRepository.findAll(scope);
   }
 
+  /** Agencia dueña de un contacto (para autorizar por alcance de escritura). */
+  async getContactAgencyId(contactId: string) {
+    return await this.paymentRepository.findContactAgencyId(contactId);
+  }
+
+  /** Agencia dueña del contacto de un pago (para el alcance de escritura). */
+  async getPaymentAgencyId(id: string) {
+    return await this.paymentRepository.findAgencyIdByPaymentId(id);
+  }
+
   async createPayment(body: CreatePaymentBody) {
     try {
       return await this.paymentRepository.create(body);

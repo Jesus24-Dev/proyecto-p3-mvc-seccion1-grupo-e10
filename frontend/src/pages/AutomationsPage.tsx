@@ -11,6 +11,7 @@ import {
 } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import {
+  Building2,
   Folder,
   FolderInput,
   FolderPlus,
@@ -21,7 +22,7 @@ import {
   Workflow,
   Zap,
 } from "lucide-react";
-import { automationsApi } from "@/api";
+import { agenciesApi, automationsApi } from "@/api";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -104,10 +105,17 @@ function stepSummary(automation: Automation): string {
 
 export function AutomationsPage() {
   const navigate = useNavigate();
-  const { data: automations, isLoading, error, reload } = usePageData(
-    automationsApi.list,
+  const { data, isLoading, error, reload } = usePageData(() =>
+    Promise.all([automationsApi.list(), agenciesApi.list()]),
   );
+  const [automations, agencies] = data ?? [[], []];
   const runMutation = useMutationHandler();
+
+  // Nombre de la agencia (subcuenta) dueña de cada flujo, para etiquetarlo.
+  const agencyNameById = useMemo(
+    () => new Map(agencies.map((agency) => [agency.id, agency.name])),
+    [agencies],
+  );
 
   const [automationToDelete, setAutomationToDelete] =
     useState<Automation | null>(null);
@@ -342,6 +350,11 @@ export function AutomationsPage() {
                       <AutomationRow
                         key={automation.id}
                         automation={automation}
+                        agencyName={
+                          automation.agency_id
+                            ? agencyNameById.get(automation.agency_id) ?? null
+                            : null
+                        }
                         folderNames={folderNames}
                         currentFolder={folderName}
                         onToggleActive={() => void handleToggleActive(automation)}
@@ -484,6 +497,7 @@ function FolderSection({
 // Fila de automatización: arrastrable por el asa + menú "Mover a carpeta".
 function AutomationRow({
   automation,
+  agencyName,
   folderNames,
   currentFolder,
   onToggleActive,
@@ -492,6 +506,7 @@ function AutomationRow({
   onMove,
 }: {
   automation: Automation;
+  agencyName: string | null;
   folderNames: string[];
   currentFolder: string;
   onToggleActive: () => void;
@@ -555,6 +570,12 @@ function AutomationRow({
             >
               {active ? "Activa" : "Pausada"}
             </Badge>
+            {agencyName && (
+              <Badge className="gap-1 bg-muted font-normal text-muted-foreground">
+                <Building2 className="size-3" aria-hidden="true" />
+                {agencyName}
+              </Badge>
+            )}
           </div>
           <p className="truncate text-sm text-muted-foreground">
             {stepSummary(automation)}

@@ -19,6 +19,13 @@ export class TagRepository {
     });
   }
 
+  async findById(id: string): Promise<TagEntity | null> {
+    return await prisma.tags.findUnique({
+      where: { id: id },
+      select: tagSelect,
+    });
+  }
+
   async create(body: CreateTagBody): Promise<TagEntity> {
     return await prisma.tags.create({
       data: {

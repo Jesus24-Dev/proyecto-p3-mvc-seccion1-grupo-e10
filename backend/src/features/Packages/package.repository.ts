@@ -70,6 +70,29 @@ export class PackageRepository {
     });
   }
 
+  // Agencia dueña de un contacto. `undefined` si el contacto no existe,
+  // `null` si no tiene agencia asignada. Se usa para el alcance de escritura.
+  async findContactAgencyId(
+    contactId: string,
+  ): Promise<string | null | undefined> {
+    const contact = await prisma.users_information.findUnique({
+      where: { id: contactId },
+      select: { agency_id: true },
+    });
+    return contact?.agency_id;
+  }
+
+  // Agencia dueña del contacto de un paquete (paquete → contacto → agencia).
+  async findAgencyIdByPackageId(
+    id: string,
+  ): Promise<string | null | undefined> {
+    const pkg = await prisma.packages.findUnique({
+      where: { id: id },
+      select: { contact: { select: { agency_id: true } } },
+    });
+    return pkg?.contact?.agency_id;
+  }
+
   /** Rastreo por código: paquete + contacto + recorrido completo. */
   async findByTrackingCode(code: string) {
     return await prisma.packages.findUnique({

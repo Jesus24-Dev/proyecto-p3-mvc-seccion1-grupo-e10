@@ -19,6 +19,10 @@ export class TagService {
     return await this.tagRepository.findAll();
   }
 
+  async getTagById(id: string) {
+    return await this.tagRepository.findById(id);
+  }
+
   async createTag(body: CreateTagBody) {
     try {
       return await this.tagRepository.create(body);

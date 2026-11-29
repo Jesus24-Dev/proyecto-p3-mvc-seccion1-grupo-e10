@@ -39,4 +39,27 @@ export class ClientNoteRepository {
   async delete(id: string) {
     await prisma.client_notes.delete({ where: { id } });
   }
+
+  // Agencia dueña de un contacto. `undefined` si el contacto no existe,
+  // `null` si no tiene agencia asignada. Se usa para el alcance de escritura.
+  async findContactAgencyId(
+    contactId: string,
+  ): Promise<string | null | undefined> {
+    const contact = await prisma.users_information.findUnique({
+      where: { id: contactId },
+      select: { agency_id: true },
+    });
+    return contact?.agency_id;
+  }
+
+  // Agencia dueña del contacto de una nota (nota → contacto → agencia).
+  async findAgencyIdByNoteId(
+    id: string,
+  ): Promise<string | null | undefined> {
+    const note = await prisma.client_notes.findUnique({
+      where: { id },
+      select: { contact: { select: { agency_id: true } } },
+    });
+    return note?.contact?.agency_id;
+  }
 }

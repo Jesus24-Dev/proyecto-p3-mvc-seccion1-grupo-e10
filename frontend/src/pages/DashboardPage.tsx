@@ -1324,8 +1324,16 @@ export function DashboardPage() {
     },
   ];
 
+  // En la vista de subcuenta se ocultan los KPI de alcance de red (total de
+  // usuarios y de agencias): son datos globales, no de la agencia activa.
+  const visibleWidgets = activeAgency
+    ? widgets.filter(
+        (widget) => widget.id !== "kpi-users" && widget.id !== "kpi-agencies",
+      )
+    : widgets;
+
   const widgetTitleById = new Map(
-    widgets.map((widget) => [widget.id, widget.title]),
+    visibleWidgets.map((widget) => [widget.id, widget.title]),
   );
 
   return (
@@ -1472,7 +1480,7 @@ export function DashboardPage() {
       )}
 
       <DashboardGrid
-        widgets={widgets}
+        widgets={visibleWidgets}
         layout={layout}
         editing={editing}
         onLayoutChange={setLayout}

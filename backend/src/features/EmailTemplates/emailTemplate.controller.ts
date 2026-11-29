@@ -9,6 +9,7 @@ import type {
   CreateEmailTemplateBody,
   UpdateEmailTemplateBody,
 } from "./emailTemplate.schema.js";
+import { resolveWriteScope, scopeAllowsAgency } from "../Auth/agencyScope.js";
 
 export class EmailTemplateController {
   constructor(private service: EmailTemplateService) {}
@@ -26,6 +27,11 @@ export class EmailTemplateController {
     res: Response<EmailTemplateResponse | ErrorResponse>,
   ) => {
     try {
+      // La plantilla debe crearse en una de las agencias del usuario.
+      const scope = await resolveWriteScope(req);
+      if (!scopeAllowsAgency(scope, req.body.agency_id)) {
+        return res.status(403).json({ status: "error", message: "No tienes permiso para gestionar datos de esa agencia." });
+      }
       const template = await this.service.create(req.body);
       return res.status(201).json(template);
     } catch (error) {
@@ -47,6 +53,12 @@ export class EmailTemplateController {
   ) => {
     try {
       const { id } = req.params;
+      // La plantilla debe pertenecer a una de las agencias del usuario.
+      const scope = await resolveWriteScope(req);
+      const existing = await this.service.getById(id);
+      if (!scopeAllowsAgency(scope, existing?.agency_id)) {
+        return res.status(403).json({ status: "error", message: "No tienes permiso para gestionar datos de esa agencia." });
+      }
       const template = await this.service.update(id, req.body);
       return res.status(200).json(template);
     } catch (error) {
@@ -68,6 +80,11 @@ export class EmailTemplateController {
   ) => {
     try {
       const { id } = req.params;
+      const scope = await resolveWriteScope(req);
+      const existing = await this.service.getById(id);
+      if (!scopeAllowsAgency(scope, existing?.agency_id)) {
+        return res.status(403).json({ status: "error", message: "No tienes permiso para gestionar datos de esa agencia." });
+      }
       await this.service.delete(id);
       return res.status(204).json();
     } catch (error) {

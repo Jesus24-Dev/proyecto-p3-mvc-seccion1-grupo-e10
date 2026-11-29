@@ -4,7 +4,7 @@ import { RoleService } from "./role.service.js";
 import { RoleRepository } from "./role.repository.js";
 import { CreateRoleSchema, UpdateRoleSchema } from "./role.schema.js";
 import { validate } from "../../shared/validate.js";
-import { requireAdmin } from "../Auth/auth.middleware.js";
+import { requireAdmin, requireNetworkAdmin } from "../Auth/auth.middleware.js";
 
 const router = Router();
 
@@ -14,8 +14,19 @@ const controller = new RoleController(service);
 
 router.use(requireAdmin);
 router.get("/", controller.getRoles);
-router.post("/", validate(CreateRoleSchema), controller.createRole);
-router.put("/:id", validate(UpdateRoleSchema), controller.updateRole);
-router.delete("/:id", controller.deleteRole);
+// Catálogo de roles y permisos: solo administrador de red.
+router.post(
+  "/",
+  requireNetworkAdmin,
+  validate(CreateRoleSchema),
+  controller.createRole,
+);
+router.put(
+  "/:id",
+  requireNetworkAdmin,
+  validate(UpdateRoleSchema),
+  controller.updateRole,
+);
+router.delete("/:id", requireNetworkAdmin, controller.deleteRole);
 
 export const RoleRoutes = router;

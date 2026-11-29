@@ -56,3 +56,35 @@ export async function resolveAgencyScope(
   // Administrador de sede en vista agregada: todas SUS agencias.
   return { all: false, ids: allowed };
 }
+
+/**
+ * Alcance de ESCRITURA: el conjunto COMPLETO de agencias que el usuario puede
+ * modificar, ignorando la subcuenta activa. Un administrador de sede puede
+ * escribir en cualquiera de SUS agencias (no solo la activa); ADMIN/SUPERADMIN
+ * pueden en todas. Se usa para autorizar crear/editar/eliminar datos operativos.
+ */
+export function resolveWriteScope(req: Request): Promise<AgencyScope> {
+  return resolveAgencyScope(req, { applyActive: false });
+}
+
+/** ¿El alcance permite actuar sobre esta agencia? (null = sin agencia = no). */
+export function scopeAllowsAgency(
+  scope: AgencyScope,
+  agencyId: string | null | undefined,
+): boolean {
+  if (scope.all) return true;
+  if (!agencyId) return false;
+  return scope.ids.includes(agencyId);
+}
+
+/**
+ * ¿El alcance permite actuar sobre AL MENOS UNA de estas agencias? Se usa en
+ * envíos, que tocan una agencia de origen y otra de destino.
+ */
+export function scopeAllowsAnyAgency(
+  scope: AgencyScope,
+  agencyIds: Array<string | null | undefined>,
+): boolean {
+  if (scope.all) return true;
+  return agencyIds.some((id) => Boolean(id) && scope.ids.includes(id as string));
+}

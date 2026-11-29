@@ -45,6 +45,29 @@ export class PaymentRepository {
     });
   }
 
+  // Agencia dueña de un contacto. `undefined` si el contacto no existe,
+  // `null` si no tiene agencia asignada. Se usa para el alcance de escritura.
+  async findContactAgencyId(
+    contactId: string,
+  ): Promise<string | null | undefined> {
+    const contact = await prisma.users_information.findUnique({
+      where: { id: contactId },
+      select: { agency_id: true },
+    });
+    return contact?.agency_id;
+  }
+
+  // Agencia dueña del contacto de un pago (pago → contacto → agencia).
+  async findAgencyIdByPaymentId(
+    id: string,
+  ): Promise<string | null | undefined> {
+    const payment = await prisma.transactions.findUnique({
+      where: { id },
+      select: { contact: { select: { agency_id: true } } },
+    });
+    return payment?.contact?.agency_id;
+  }
+
   async create(body: CreatePaymentBody) {
     // Efectivo: si no hay referencia, se genera una etiqueta legible.
     const reference =

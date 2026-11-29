@@ -6,7 +6,7 @@ import type { AddCheckpointBody, CreatePackageBody, MoveStageBody } from "./pack
 import { recordAudit } from "../Audit/audit.helper.js";
 import { notify } from "../Notifications/notification.helper.js";
 import { firePackageDelivered, fireStageChanged, safeFire } from "../Automations/engine/index.js";
-import { resolveAgencyScope } from "../Auth/agencyScope.js";
+import { resolveAgencyScope, resolveWriteScope, scopeAllowsAgency } from "../Auth/agencyScope.js";
 
 export class PackageController {
     constructor(private packageService: PackageService) {}
@@ -44,12 +44,19 @@ export class PackageController {
     public addCheckpoint = async (req: Request<{id: string}, {}, AddCheckpointBody>, res: Response<TrackingResponse | ErrorResponse>) => {
         try {
             const {id} = req.params;
+            // El paquete debe pertenecer a una de las agencias del usuario.
+            const scope = await resolveWriteScope(req);
+            const agencyId = await this.packageService.getPackageAgencyId(id);
+            if (!scopeAllowsAgency(scope, agencyId)) {
+                return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
+            }
             const tracking = await this.packageService.addCheckpoint(id, req.body);
             await recordAudit(req, {
                 action: "package.status_change",
                 entity: "package",
                 entity_id: id,
                 detail: `Cambió el estado del paquete ${tracking.tracking_code} a ${req.body.status}`,
+                agency_id: agencyId ?? null,
             });
             const delivered = req.body.status === "DELIVERED";
             await notify({
@@ -92,12 +99,19 @@ export class PackageController {
 
     public createPackage = async (req: Request<{}, {}, CreatePackageBody>, res: Response<PackageResponse | ErrorResponse>) => {
         try {
+            // El contacto del paquete debe pertenecer a una de las agencias del usuario.
+            const scope = await resolveWriteScope(req);
+            const agencyId = await this.packageService.getContactAgencyId(req.body.contact_id);
+            if (!scopeAllowsAgency(scope, agencyId)) {
+                return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
+            }
             const createdPackage = await this.packageService.createPackage(req.body);
             await recordAudit(req, {
                 action: "package.create",
                 entity: "package",
                 entity_id: createdPackage.id,
                 detail: `Registró el paquete ${createdPackage.tracking_code}`,
+                agency_id: agencyId ?? null,
             });
             await notify({
                 kind: "PACKAGE",
@@ -117,6 +131,14 @@ export class PackageController {
     public updatePackage = async (req: Request<{id: string}, {}, CreatePackageBody>, res: Response<PackageResponse | ErrorResponse>) => {
         try {
             const {id} = req.params;
+            // El paquete actual (y el contacto nuevo, si se reasigna) debe estar en el alcance.
+            const scope = await resolveWriteScope(req);
+            if (!scopeAllowsAgency(scope, await this.packageService.getPackageAgencyId(id))) {
+                return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
+            }
+            if (req.body.contact_id && !scopeAllowsAgency(scope, await this.packageService.getContactAgencyId(req.body.contact_id))) {
+                return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
+            }
             const updatedPackage = await this.packageService.updatePackage(id, req.body);
             // Editar el paquete a estado "entregado" también dispara el flujo.
             if (req.body.status === "DELIVERED") {
@@ -135,12 +157,19 @@ export class PackageController {
         try {
             const {id} = req.params;
             const {stage_id} = req.body;
+            // El paquete debe pertenecer a una de las agencias del usuario.
+            const scope = await resolveWriteScope(req);
+            const agencyId = await this.packageService.getPackageAgencyId(id);
+            if (!scopeAllowsAgency(scope, agencyId)) {
+                return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
+            }
             const {package: moved, backingStatus} = await this.packageService.moveToStage(id, stage_id);
             await recordAudit(req, {
                 action: "package.stage_change",
                 entity: "package",
                 entity_id: id,
                 detail: `Movió el paquete ${moved.tracking_code} en el tablero`,
+                agency_id: agencyId ?? null,
             });
             // Dispara automatizaciones por cambio de etapa (y de entrega).
             safeFire(fireStageChanged(id, stage_id), "package_stage_changed");
@@ -159,6 +188,10 @@ export class PackageController {
     public deletePackage = async (req: Request<{id: string}, {}>, res: Response<ErrorResponse>) => {
         try {
             const {id} = req.params;
+            const scope = await resolveWriteScope(req);
+            if (!scopeAllowsAgency(scope, await this.packageService.getPackageAgencyId(id))) {
+                return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
+            }
             await this.packageService.deletePackage(id);
             return res.status(204).json();
         } catch (error) {

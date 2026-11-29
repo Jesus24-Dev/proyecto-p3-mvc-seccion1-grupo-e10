@@ -4,6 +4,7 @@ import type { ClientNoteResponse } from "./clientNote.types.js";
 import type { ErrorResponse } from "../../shared/error.responses.types.js";
 import type { CreateClientNoteBody } from "./clientNote.schema.js";
 import { getAuthUser } from "../Auth/auth.middleware.js";
+import { resolveWriteScope, scopeAllowsAgency } from "../Auth/agencyScope.js";
 
 export class ClientNoteController {
   constructor(private repository: ClientNoteRepository) {}
@@ -27,6 +28,11 @@ export class ClientNoteController {
     res: Response<ClientNoteResponse | ErrorResponse>,
   ) => {
     try {
+      // El contacto de la nota debe pertenecer a una de las agencias del usuario.
+      const scope = await resolveWriteScope(req);
+      if (!scopeAllowsAgency(scope, await this.repository.findContactAgencyId(req.body.contact_id))) {
+        return res.status(403).json({ status: "error", message: "No tienes permiso para gestionar datos de esa agencia." });
+      }
       const note = await this.repository.create({
         contact_id: req.body.contact_id,
         kind: req.body.kind ?? "NOTE",
@@ -47,6 +53,10 @@ export class ClientNoteController {
     res: Response<ErrorResponse>,
   ) => {
     try {
+      const scope = await resolveWriteScope(req);
+      if (!scopeAllowsAgency(scope, await this.repository.findAgencyIdByNoteId(req.params.id))) {
+        return res.status(403).json({ status: "error", message: "No tienes permiso para gestionar datos de esa agencia." });
+      }
       await this.repository.delete(req.params.id);
       return res.status(204).json();
     } catch {

@@ -1,8 +1,8 @@
 import type {Request, Response} from 'express';
-import { OrderService } from './order.service';
+import { OrderService, OrderNotFoundError } from './order.service';
 import type { OrderResponse } from './order.types';
 import type { ErrorResponse } from '../../shared/error.responses.types';
-import type { CreateOrderBody } from './order.schema';
+import type { CreateOrderBody, UpdateOrderBody } from './order.schema';
 import { fireOrderCompleted, safeFire } from '../Automations/engine/index.js';
 import { resolveAgencyScope, resolveWriteScope, scopeAllowsAnyAgency } from '../Auth/agencyScope.js';
 
@@ -42,6 +42,7 @@ export class OrderController {
                 destination_agency_id: body.destination_agency_id,
                 description: body.description,
                 amount: body.amount,
+                status: body.status,
                 packages: body.packages,
             });
             return res.status(201).json(order);
@@ -50,7 +51,7 @@ export class OrderController {
         }
     }
 
-    public updateOrder = async (req: Request<{id: string}, {}>, res: Response<OrderResponse | ErrorResponse>) => {
+    public updateOrder = async (req: Request<{id: string}, {}, UpdateOrderBody>, res: Response<OrderResponse | ErrorResponse>) => {
         try {
             const {id} = req.params;
             const existing = await this.orderService.getOrderById(id);
@@ -63,7 +64,7 @@ export class OrderController {
                 return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
             }
             // ...y si se reasigna origen/destino, el nuevo par también.
-            const body = req.body as { origin_agency_id?: string; destination_agency_id?: string };
+            const body = req.body;
             if (body.origin_agency_id || body.destination_agency_id) {
                 const nextOrigin = body.origin_agency_id ?? existing.origin_agency_id;
                 const nextDestination = body.destination_agency_id ?? existing.destination_agency_id;
@@ -72,13 +73,16 @@ export class OrderController {
                 }
             }
             const order = await this.orderService.updateOrder(id, req.body);
-            // Dispara las automatizaciones que escuchan "envío completado".
-            if ((req.body as { status?: string })?.status === "COMPLETED") {
+            // Dispara las automatizaciones solo si el estado realmente cambia a COMPLETED.
+            if (req.body.status === "COMPLETED" && existing.status !== "COMPLETED") {
                 safeFire(fireOrderCompleted(id), "order_completed");
             }
             return res.status(200).json(order);
         } catch (error){
-            return res.status(400).json({"status": "error", "message": "No se pudo actualizar la orden. Revisa los datos enviados."})
+            if (error instanceof OrderNotFoundError) {
+                return res.status(404).json({"status": "error", "message": "La orden solicitada no existe."})
+            }
+            return res.status(500).json({"status": "error", "message": "No se pudo actualizar la orden."})
         }
     }
     
@@ -96,7 +100,10 @@ export class OrderController {
             await this.orderService.deleteOrder(id);
             return res.status(204).json();
         } catch (error){
-            return res.status(404).json({"status": "error", "message": "La orden solicitada no existe."})
+            if (error instanceof OrderNotFoundError) {
+                return res.status(404).json({"status": "error", "message": "La orden solicitada no existe."})
+            }
+            return res.status(500).json({"status": "error", "message": "No se pudo eliminar la orden."})
         }
     }
 }

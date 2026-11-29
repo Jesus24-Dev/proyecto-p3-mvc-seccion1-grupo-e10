@@ -2,7 +2,7 @@ import { Router } from "express";
 import { OrderController } from "./order.controller.js";
 import { OrderService } from "./order.service.js";
 import { OrderRepository } from "./order.repository.js";
-import { CreateOrderSchema } from "./order.schema.js";
+import { CreateOrderSchema, UpdateOrderSchema } from "./order.schema.js";
 import { validate } from "../../shared/validate.js";
 import { requireAdmin } from "../Auth/auth.middleware.js";
 
@@ -16,7 +16,7 @@ router.use(requireAdmin);
 router.get('/', controller.getOrders);
 router.get('/:id', controller.getOrderById);
 router.post('/', validate(CreateOrderSchema), controller.createOrder);
-router.put('/:id', controller.updateOrder);
+router.put('/:id', validate(UpdateOrderSchema), controller.updateOrder);
 router.delete('/:id', controller.deleteOrder);
 
 export const OrderRoutes = router;

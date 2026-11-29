@@ -1,5 +1,5 @@
 import {prisma} from "../../database/prisma";
-import type { CreateOrderBody } from "./order.schema";
+import type { CreateOrderBody, UpdateOrderBody } from "./order.schema";
 import type { OrderEntity } from "./order.types";
 import type { AgencyScope } from "../Auth/agencyScope.js";
 import { PackageRepository } from "../Packages/package.repository.js";
@@ -61,6 +61,7 @@ export class OrderRepository {
                     destination_agency_id: body.destination_agency_id,
                     description: body.description,
                     amount: body.amount,
+                    ...(body.status !== undefined && { status: body.status }),
                 }
             });
 
@@ -84,18 +85,14 @@ export class OrderRepository {
         });
     }
 
-    async update(id: string, body: CreateOrderBody): Promise<OrderEntity>{
+    async update(id: string, body: UpdateOrderBody): Promise<OrderEntity>{
+        // Solo se escriben los campos enviados (actualización parcial).
+        const data = Object.fromEntries(
+            Object.entries(body).filter(([, value]) => value !== undefined),
+        );
         return await prisma.orders.update({
             where: {id: id},
-            data: {
-                user_id: body.user_id,
-                date_arrived: new Date(body.date_arrived),
-                date_received: new Date(body.date_received),
-                origin_agency_id: body.origin_agency_id,
-                destination_agency_id: body.destination_agency_id,
-                description: body.description,
-                amount: body.amount,
-            }
+            data,
         });
     }
 

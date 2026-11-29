@@ -43,4 +43,28 @@ export const CreateOrderSchema = z.object({
   }),
 });
 
+// Actualización parcial: todos los campos son opcionales y no admite `packages`.
+export const UpdateOrderSchema = z.object({
+  body: z.object({
+    user_id: CreateOrderSchema.shape.body.shape.user_id.optional(),
+    date_arrived: z.coerce.date().optional(),
+    date_received: z.coerce.date().optional(),
+    origin_agency_id: CreateOrderSchema.shape.body.shape.origin_agency_id.optional(),
+    destination_agency_id:
+      CreateOrderSchema.shape.body.shape.destination_agency_id.optional(),
+    description: z.string().optional(),
+    amount: z
+      .number()
+      .nonnegative({ message: "El monto enviado no puede ser negativo" })
+      .optional(),
+    status: z.optional(
+      z.enum(PrismaStatus, {
+        error: () => ({ message: "El estado seleccionado no es válido" }),
+      }),
+    ),
+  }),
+});
+
 export type CreateOrderBody = z.infer<typeof CreateOrderSchema>["body"];
+
+export type UpdateOrderBody = z.infer<typeof UpdateOrderSchema>["body"];

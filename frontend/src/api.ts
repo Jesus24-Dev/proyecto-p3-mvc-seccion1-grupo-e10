@@ -613,9 +613,9 @@ export const automationsApi = {
   // Inscripciones de un contacto en cualquier flujo, para su ficha.
   runsByContact: (contactId: string) =>
     request<ContactRun[]>(`/automations/contact/${contactId}/runs`),
-  // Envío de prueba: mensajería (editor de flujos) o correo HTML (constructor).
+  // Envío de prueba de correo (editor de flujos o constructor de plantillas).
   testSend: (payload: {
-    channel: "send_email" | "send_whatsapp" | "send_instagram" | "send_messenger";
+    channel: "send_email";
     to: string;
     subject?: string;
     message?: string;
@@ -633,8 +633,18 @@ export const automationsApi = {
   },
 };
 
+/** Saldo de un envío: monto − pagos aprobados (USD). */
+export interface OrderBalance {
+  order_id: string;
+  amount: number;
+  paid: number;
+  balance: number;
+}
+
 export const paymentsApi = {
   list: () => request<Payment[]>("/payments"),
+  balance: (orderId: string) =>
+    request<OrderBalance>(`/payments/balance?order_id=${encodeURIComponent(orderId)}`),
   create: (payload: CreatePaymentPayload) =>
     request<Payment>("/payments", {
       method: "POST",

@@ -13,6 +13,8 @@ export class PaymentServiceError extends Error {
   }
 }
 
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
 export class PaymentService {
   constructor(private paymentRepository: PaymentRepository) {}
 
@@ -30,7 +32,52 @@ export class PaymentService {
     return await this.paymentRepository.findAgencyIdByPaymentId(id);
   }
 
+  /** Saldo de un envío: monto − pagos aprobados (nunca negativo). */
+  async getOrderBalance(orderId: string) {
+    const order = await this.paymentRepository.findOrderForBalance(orderId);
+    if (!order) {
+      throw new PaymentServiceError("El envío no existe.", 404);
+    }
+    const paid = await this.paymentRepository.sumApprovedByOrder(orderId);
+    return {
+      order_id: order.id,
+      amount: order.amount,
+      paid,
+      balance: Math.max(0, round2(order.amount - paid)),
+    };
+  }
+
   async createPayment(body: CreatePaymentBody) {
+    const contact = await this.paymentRepository.findContactState(body.contact_id);
+    if (!contact) {
+      throw new PaymentServiceError("El cliente indicado no existe.", 400);
+    }
+    if (contact.deleted_at) {
+      throw new PaymentServiceError(
+        "El cliente está en la papelera; restáuralo antes de registrar pagos.",
+        400,
+      );
+    }
+    if (body.order_id) {
+      const order = await this.paymentRepository.findOrderForBalance(body.order_id);
+      if (!order) {
+        throw new PaymentServiceError("El envío indicado no existe.", 400);
+      }
+      if (!order.packages.some((pkg) => pkg.contact_id === body.contact_id)) {
+        throw new PaymentServiceError(
+          "El envío no pertenece al cliente del pago.",
+          400,
+        );
+      }
+      const paid = await this.paymentRepository.sumApprovedByOrder(order.id);
+      const balance = Math.max(0, round2(order.amount - paid));
+      if (body.amount > balance + 0.005) {
+        throw new PaymentServiceError(
+          `El monto supera el saldo pendiente (USD ${balance.toFixed(2).replace(".", ",")}).`,
+          400,
+        );
+      }
+    }
     try {
       return await this.paymentRepository.create(body);
     } catch (e) {
@@ -48,9 +95,7 @@ export class PaymentService {
     if (!payment) {
       throw new PaymentServiceError("El pago no existe.", 404);
     }
-    if (payment.status !== "PENDING") {
-      throw new PaymentServiceError("El pago ya fue procesado.", 409);
-    }
+    this.assertPending(payment.status);
 
     // El efectivo no se valida contra el banco: se aprueba directo.
     if (payment.method === "CASH") {
@@ -80,6 +125,7 @@ export class PaymentService {
     if (!payment) {
       throw new PaymentServiceError("El pago no existe.", 404);
     }
+    this.assertPending(payment.status);
     return await this.paymentRepository.setStatus(
       id,
       "REJECTED",
@@ -92,6 +138,16 @@ export class PaymentService {
       await this.paymentRepository.delete(id);
     } catch (e) {
       throw this.mapError(e);
+    }
+  }
+
+  /** Solo un pago PENDING puede pasar a APPROVED o REJECTED. */
+  private assertPending(status: string) {
+    if (status === "APPROVED") {
+      throw new PaymentServiceError("El pago ya fue aprobado.", 409);
+    }
+    if (status === "REJECTED") {
+      throw new PaymentServiceError("El pago ya fue rechazado.", 409);
     }
   }
 

@@ -66,6 +66,7 @@ export interface CreateAgencyPayload {
   name: string;
   location: string;
   user_id: string;
+  is_active?: boolean;
 }
 
 export interface UpdateAgencyPayload {
@@ -98,6 +99,11 @@ export interface Order {
   status: TransferStatus;
   /** Token del enlace público; null si el envío no está compartido. */
   share_token?: string | null;
+  /** Solo en el listado: destinatarios de los paquetes del envío. */
+  packages?: {
+    id: string;
+    contact: { id: string; first_name: string; last_name: string };
+  }[];
 }
 
 /** Enlace público de un envío. */
@@ -507,17 +513,11 @@ export interface AutomationDefinition {
   edges: Array<Record<string, unknown>>;
   /** Variables personalizadas del flujo, insertables como {{token}}. */
   variables?: string[];
-  /** Ajustes globales del flujo (dominio de envío, número de WhatsApp). */
+  /** Ajustes globales del flujo (dominio de envío). */
   settings?: {
     email_from_domain?: string;
-    whatsapp_from?: string;
     /** Permite que un contacto se inscriba de nuevo aunque ya esté en curso. */
     allow_reentry?: boolean;
-    /** Proveedor de IA para el paso "Generar con IA": openai | anthropic. */
-    ai_provider?: string;
-    ai_model?: string;
-    /** Clave de API del proveedor de IA (se inyecta por flujo). */
-    ai_api_key?: string;
   };
 }
 
@@ -558,7 +558,7 @@ export interface AutomationRunEvent {
   run_id: string;
   /** Nodo del lienzo ejecutado. */
   node_id: string;
-  /** StepKind del nodo (trigger, wait, send_whatsapp, ...). */
+  /** StepKind del nodo (trigger, wait, send_email, ...). */
   kind: string;
   result: AutomationEventResult;
   detail: string;

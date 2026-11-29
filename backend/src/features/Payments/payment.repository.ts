@@ -57,6 +57,35 @@ export class PaymentRepository {
     return contact?.agency_id;
   }
 
+  // Estado de un contacto (agencia y papelera). `null` si no existe.
+  async findContactState(contactId: string) {
+    return await prisma.users_information.findUnique({
+      where: { id: contactId },
+      select: { agency_id: true, deleted_at: true },
+    });
+  }
+
+  // Monto del envío y contactos de sus paquetes (envío → paquetes → contacto).
+  async findOrderForBalance(orderId: string) {
+    return await prisma.orders.findUnique({
+      where: { id: orderId },
+      select: {
+        id: true,
+        amount: true,
+        packages: { select: { contact_id: true } },
+      },
+    });
+  }
+
+  // Suma de los pagos APROBADOS (no eliminados) de un envío.
+  async sumApprovedByOrder(orderId: string): Promise<number> {
+    const result = await prisma.transactions.aggregate({
+      where: { order_id: orderId, status: "APPROVED", deleted_at: null },
+      _sum: { amount: true },
+    });
+    return result._sum.amount ?? 0;
+  }
+
   // Agencia dueña del contacto de un pago (pago → contacto → agencia).
   async findAgencyIdByPaymentId(
     id: string,

@@ -19,6 +19,21 @@ export class PaymentController {
     return res.status(200).json(payments as PaymentResponse[]);
   };
 
+  public getOrderBalance = async (
+    req: Request,
+    res: Response,
+  ) => {
+    try {
+      const orderId = req.query["order_id"];
+      if (typeof orderId !== "string" || !orderId) {
+        return res.status(400).json({ status: "error", message: "Indica el envío (order_id)." });
+      }
+      return res.status(200).json(await this.paymentService.getOrderBalance(orderId));
+    } catch (error) {
+      return this.fail(res, error, "No se pudo calcular el saldo.");
+    }
+  };
+
   public createPayment = async (
     req: Request<{}, {}, CreatePaymentBody>,
     res: Response<PaymentResponse | ErrorResponse>,

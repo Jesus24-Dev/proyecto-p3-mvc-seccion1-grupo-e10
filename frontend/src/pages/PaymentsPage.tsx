@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   BadgeCheck,
   Banknote,
@@ -7,7 +7,14 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-import { contactsApi, packagesApi, paymentsApi } from "@/api";
+import {
+  configApi,
+  contactsApi,
+  ordersApi,
+  packagesApi,
+  paymentsApi,
+  type OrderBalance,
+} from "@/api";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -52,7 +59,8 @@ import {
 } from "@/components/ui/table";
 import { useMutationHandler, usePageData } from "@/hooks/usePageData";
 import { ariaSort, SortButton, useSortable } from "@/hooks/useSortable";
-import { formatAmount, formatDate } from "@/lib/format";
+import { formatDate } from "@/lib/format";
+import { formatBs, formatUsdWithBs } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import type {
   Payment,
@@ -103,6 +111,7 @@ const emptyForm = {
   paid_at: new Date().toISOString().slice(0, 10),
   contact_id: "",
   package_id: "",
+  order_id: "",
   method: "TRANSFER" as PaymentMethod,
   kind: "PREPAID" as PaymentKind,
   note: "",
@@ -115,11 +124,20 @@ function contactName(payment: Payment): string {
 
 export function PaymentsPage() {
   const { data, isLoading, error, reload } = usePageData(() =>
-    Promise.all([paymentsApi.list(), contactsApi.list(), packagesApi.list()]),
+    Promise.all([
+      paymentsApi.list(),
+      contactsApi.list(),
+      packagesApi.list(),
+      ordersApi.list(),
+      configApi.get(),
+    ]),
   );
   const payments = data?.[0] ?? [];
   const contacts = data?.[1] ?? [];
   const packages = data?.[2] ?? [];
+  const orders = data?.[3] ?? [];
+  const bsRate = data?.[4]?.bs_rate ?? 0;
+  const formatAmount = (usd: number) => formatUsdWithBs(usd, bsRate);
   const runMutation = useMutationHandler();
 
   const [search, setSearch] = useState("");
@@ -137,6 +155,49 @@ export function PaymentsPage() {
   const [toDelete, setToDelete] = useState<Payment | null>(null);
   const [toValidate, setToValidate] = useState<Payment | null>(null);
   const [toReject, setToReject] = useState<Payment | null>(null);
+
+  // Saldo del envío elegido (se descarta si cambia la selección).
+  const [balanceState, setBalanceState] = useState<OrderBalance | null>(null);
+  useEffect(() => {
+    if (!form.order_id) return;
+    let cancelled = false;
+    paymentsApi
+      .balance(form.order_id)
+      .then((result) => {
+        if (!cancelled) setBalanceState(result);
+      })
+      .catch(() => {
+        if (!cancelled) setBalanceState(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [form.order_id, isFormOpen]);
+  const balance =
+    form.order_id && balanceState?.order_id === form.order_id
+      ? balanceState
+      : null;
+  const formAmount = Number(form.amount);
+  const exceedsBalance =
+    balance !== null &&
+    Number.isFinite(formAmount) &&
+    formAmount > balance.balance + 0.005;
+
+  // Envíos del cliente elegido (envío → paquetes → contacto).
+  const orderOptions = useMemo(() => {
+    const byOrder = new Map<string, Set<string>>();
+    for (const pkg of packages) {
+      if (!pkg.order_id) continue;
+      const set = byOrder.get(pkg.order_id) ?? new Set<string>();
+      set.add(pkg.contact_id);
+      byOrder.set(pkg.order_id, set);
+    }
+    return orders.filter((order) => {
+      const contactsOfOrder = byOrder.get(order.id);
+      if (!contactsOfOrder) return false;
+      return !form.contact_id || contactsOfOrder.has(form.contact_id);
+    });
+  }, [orders, packages, form.contact_id]);
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -202,6 +263,7 @@ export function PaymentsPage() {
         paid_at: new Date(form.paid_at).toISOString(),
         contact_id: form.contact_id,
         package_id: form.package_id || undefined,
+        order_id: form.order_id || undefined,
         method: form.method,
         kind: form.kind,
         note: form.note.trim(),
@@ -645,6 +707,44 @@ export function PaymentsPage() {
               </Select>
             </div>
             <div className="grid gap-2">
+              <Label htmlFor="pay-order">Envío (opcional)</Label>
+              <Select
+                items={[
+                  { value: "none", label: "Sin envío" },
+                  ...orderOptions.map((order) => ({
+                    value: order.id,
+                    label: `${order.description} · ${formatAmount(order.amount)}`,
+                  })),
+                ]}
+                value={form.order_id || "none"}
+                onValueChange={(value) =>
+                  setForm((c) => ({
+                    ...c,
+                    order_id: value === "none" ? "" : (value ?? ""),
+                  }))
+                }
+              >
+                <SelectTrigger id="pay-order" className="w-full">
+                  <SelectValue placeholder="Sin envío" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Sin envío</SelectItem>
+                  {orderOptions.map((order) => (
+                    <SelectItem key={order.id} value={order.id}>
+                      {order.description} · {formatAmount(order.amount)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {balance && (
+                <p className="text-xs text-muted-foreground">
+                  Saldo pendiente: {formatAmount(balance.balance)} (envío{" "}
+                  {formatAmount(balance.amount)}, pagado{" "}
+                  {formatAmount(balance.paid)}).
+                </p>
+              )}
+            </div>
+            <div className="grid gap-2">
               <Label htmlFor="pay-contact">Cliente</Label>
               <Select
                 items={contacts.map((contact) => ({
@@ -682,6 +782,11 @@ export function PaymentsPage() {
                   }
                   placeholder="25.00"
                 />
+                {formatBs(formAmount, bsRate) && formAmount > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    ≈ {formatBs(formAmount, bsRate)}
+                  </p>
+                )}
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="pay-date">Fecha del pago</Label>
@@ -706,6 +811,15 @@ export function PaymentsPage() {
                 placeholder="Detalle o comentario"
               />
             </div>
+            {exceedsBalance && balance && (
+              <Alert variant="destructive">
+                <AlertDescription>
+                  El monto supera el saldo pendiente (
+                  {formatAmount(balance.balance)}). El servidor rechazará el
+                  pago.
+                </AlertDescription>
+              </Alert>
+            )}
             <DialogFooter>
               <Button
                 type="button"

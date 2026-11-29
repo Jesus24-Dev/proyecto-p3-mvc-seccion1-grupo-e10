@@ -14,6 +14,7 @@ const controller = new PaymentController(service);
 
 router.use(requireAdmin);
 router.get("/", controller.getPayments);
+router.get("/balance", controller.getOrderBalance);
 router.post("/", validate(CreatePaymentSchema), controller.createPayment);
 router.post("/:id/validate", controller.validatePayment);
 router.post("/:id/reject", controller.rejectPayment);

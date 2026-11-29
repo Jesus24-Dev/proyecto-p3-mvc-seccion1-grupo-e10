@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, Loader2, Maximize2, Minus, Plus } from "lucide-react";
+import { Check, Copy, Maximize2, Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/shared/PageHeader";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   COMPONENT_PLANTUML,
   ComponentDiagram,
 } from "@/components/diagram/ComponentDiagram";
-import { useTheme } from "@/context/ThemeContext";
+import { ErDiagram } from "@/components/diagram/ErDiagram";
 
 // Diagrama entidad-relación del modelo de datos (Prisma). Se mantiene a mano
 // para reflejar el esquema; es la documentación viva del backend.
@@ -172,21 +171,16 @@ const ER_DIAGRAM = `erDiagram
     string company_name
   }`;
 
-/** La página muestra dos diagramas sobre el mismo lienzo de pan/zoom. */
+/** La página muestra dos diagramas: el ER (React Flow) y el de componentes (SVG con pan/zoom propio). */
 type DiagramView = "er" | "components";
 
 export function DiagramPage() {
-  const { mode } = useTheme();
   const viewportRef = useRef<HTMLDivElement>(null);
   const [diagram, setDiagram] = useState<DiagramView>("er");
-  const [svg, setSvg] = useState("");
-  const [status, setStatus] = useState<"loading" | "ready" | "error">(
-    "loading",
-  );
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  // Estado de pan/zoom del lienzo (translate + scale).
+  // Estado de pan/zoom del lienzo de componentes (translate + scale). El ER
+  // lleva el suyo propio dentro de React Flow.
   const [view, setView] = useState({ scale: 1, x: 0, y: 0 });
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(
     null,
@@ -202,11 +196,13 @@ export function DiagramPage() {
     [],
   );
 
+  const isEr = diagram === "er";
+
   // Zoom con la rueda hacia el cursor. Se registra como listener nativo NO
   // pasivo porque React adjunta onWheel como pasivo y preventDefault fallaría.
   useEffect(() => {
     const viewport = viewportRef.current;
-    if (!viewport) return;
+    if (!viewport || isEr) return;
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       const rect = viewport.getBoundingClientRect();
@@ -227,7 +223,7 @@ export function DiagramPage() {
     };
     viewport.addEventListener("wheel", onWheel, { passive: false });
     return () => viewport.removeEventListener("wheel", onWheel);
-  }, [status]);
+  }, [isEr]);
 
   function handlePointerDown(event: React.PointerEvent) {
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
@@ -244,42 +240,6 @@ export function DiagramPage() {
     drag.current = null;
   }
 
-  useEffect(() => {
-    let cancelled = false;
-    setStatus("loading");
-    // Carga diferida: mermaid solo entra al bundle en esta ruta.
-    void (async () => {
-      try {
-        const mermaid = (await import("mermaid")).default;
-        mermaid.initialize({
-          startOnLoad: false,
-          theme: mode === "dark" ? "dark" : "default",
-          securityLevel: "loose",
-          er: { useMaxWidth: false },
-          themeVariables: { fontFamily: "inherit" },
-        });
-        const { svg } = await mermaid.render(
-          `er-${mode}-${Date.now()}`,
-          ER_DIAGRAM,
-        );
-        if (cancelled) return;
-        setSvg(svg);
-        resetView();
-        setStatus("ready");
-      } catch (error) {
-        if (cancelled) return;
-        setErrorMsg(
-          error instanceof Error ? error.message : "No se pudo dibujar.",
-        );
-        setStatus("error");
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [mode, resetView]);
-
-  const isEr = diagram === "er";
   const source = isEr ? ER_DIAGRAM : COMPONENT_PLANTUML;
   const sourceName = isEr ? "Mermaid" : "PlantUML";
 
@@ -307,7 +267,7 @@ export function DiagramPage() {
         title="Diagramas del sistema"
         description={
           isEr
-            ? "Entidades y relaciones del modelo de datos (Prisma). Documentación viva del backend."
+            ? "Entidades y relaciones del modelo de datos (Prisma), agrupadas por dominio. Pasa el cursor sobre una tabla para resaltar sus relaciones."
             : "Componentes, subsistemas e interfaces provistas y requeridas (UML 2). Documentación viva de la arquitectura."
         }
       >
@@ -339,95 +299,68 @@ export function DiagramPage() {
         </Button>
       </PageHeader>
 
-      {isEr && status === "error" && (
-        <Alert variant="destructive" className="mb-4">
-          <AlertDescription>
-            No se pudo renderizar el diagrama. {errorMsg}
-          </AlertDescription>
-        </Alert>
-      )}
-
       <Card>
         <CardContent className="p-2 sm:p-4">
-          <div className="relative">
-            {isEr && status === "loading" && (
-              <div className="flex h-[70vh] items-center justify-center gap-2 text-muted-foreground">
-                <Loader2 className="size-5 animate-spin" aria-hidden="true" />
-                Dibujando diagrama…
-              </div>
-            )}
-
-            {(!isEr || status !== "loading") && (
-              <>
-                {/* Controles de zoom */}
-                <div className="absolute top-3 right-3 z-10 flex flex-col gap-1 rounded-lg border bg-background/80 p-1 shadow-sm backdrop-blur">
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Acercar"
-                    onClick={() => zoomBy(1.2)}
-                  >
-                    <Plus aria-hidden="true" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Alejar"
-                    onClick={() => zoomBy(1 / 1.2)}
-                  >
-                    <Minus aria-hidden="true" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Restablecer vista"
-                    onClick={resetView}
-                  >
-                    <Maximize2 aria-hidden="true" />
-                  </Button>
-                </div>
-
-                {/* Lienzo: rueda para zoom, arrastrar para desplazar. */}
-                <div
-                  ref={viewportRef}
-                  onPointerDown={handlePointerDown}
-                  onPointerMove={handlePointerMove}
-                  onPointerUp={endDrag}
-                  onPointerLeave={endDrag}
-                  className="h-[70vh] cursor-grab touch-none overflow-hidden rounded-lg border bg-muted/20 active:cursor-grabbing"
-                  role="img"
-                  aria-label={
-                    isEr
-                      ? "Diagrama entidad-relación del modelo de datos. Usa la rueda para acercar y arrastra para desplazar."
-                      : "Diagrama de componentes del sistema. Usa la rueda para acercar y arrastra para desplazar."
-                  }
+          {isEr ? (
+            <div className="h-[calc(100dvh-15rem)] min-h-[520px] overflow-hidden rounded-lg border">
+              <ErDiagram />
+            </div>
+          ) : (
+            <div className="relative">
+              {/* Controles de zoom */}
+              <div className="absolute top-3 right-3 z-10 flex flex-col gap-1 rounded-lg border bg-background/80 p-1 shadow-sm backdrop-blur">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Acercar"
+                  onClick={() => zoomBy(1.2)}
                 >
-                  {isEr ? (
-                    <div
-                      className="w-max origin-top-left [&_svg]:h-auto"
-                      style={{
-                        transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
-                      }}
-                      dangerouslySetInnerHTML={{ __html: svg }}
-                    />
-                  ) : (
-                    <div
-                      className="w-max origin-top-left"
-                      style={{
-                        transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
-                      }}
-                    >
-                      <ComponentDiagram />
-                    </div>
-                  )}
+                  <Plus aria-hidden="true" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Alejar"
+                  onClick={() => zoomBy(1 / 1.2)}
+                >
+                  <Minus aria-hidden="true" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Restablecer vista"
+                  onClick={resetView}
+                >
+                  <Maximize2 aria-hidden="true" />
+                </Button>
+              </div>
+
+              {/* Lienzo: rueda para zoom, arrastrar para desplazar. */}
+              <div
+                ref={viewportRef}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={endDrag}
+                onPointerLeave={endDrag}
+                className="h-[70vh] cursor-grab touch-none overflow-hidden rounded-lg border bg-muted/20 active:cursor-grabbing"
+                role="img"
+                aria-label="Diagrama de componentes del sistema. Usa la rueda para acercar y arrastra para desplazar."
+              >
+                <div
+                  className="w-max origin-top-left"
+                  style={{
+                    transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
+                  }}
+                >
+                  <ComponentDiagram />
                 </div>
-                <p className="mt-2 text-center text-xs text-muted-foreground">
-                  Rueda para acercar · arrastra para desplazar ·{" "}
-                  {Math.round(view.scale * 100)}%
-                </p>
-              </>
-            )}
-          </div>
+              </div>
+              <p className="mt-2 text-center text-xs text-muted-foreground">
+                Rueda para acercar · arrastra para desplazar ·{" "}
+                {Math.round(view.scale * 100)}%
+              </p>
+            </div>
+          )}
         </CardContent>
       </Card>
     </>

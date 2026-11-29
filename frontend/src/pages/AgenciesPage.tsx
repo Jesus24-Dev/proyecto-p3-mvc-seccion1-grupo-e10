@@ -4,6 +4,7 @@ import {
   Palette,
   Pencil,
   Plus,
+  Power,
   Search,
   Trash2,
   Users2,
@@ -88,9 +89,8 @@ export function AgenciesPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [agencyToDelete, setAgencyToDelete] = useState<Agency | null>(null);
-  const [agencyForMembers, setAgencyForMembers] = useState<Agency | null>(
-    null,
-  );
+  const [agencyForMembers, setAgencyForMembers] = useState<Agency | null>(null);
+  const [deactivateOffer, setDeactivateOffer] = useState<Agency | null>(null);
   const [agencyForTheme, setAgencyForTheme] = useState<Agency | null>(null);
   const [notice, setNotice] = useState<{
     text: string;
@@ -172,6 +172,7 @@ export function AgenciesPage() {
           name: form.name,
           location: form.location,
           user_id: form.user_id,
+          is_active: form.is_active,
         });
       }
     });
@@ -184,6 +185,7 @@ export function AgenciesPage() {
     }
 
     setIsFormOpen(false);
+    setDeactivateOffer(null);
     setNotice({
       text: editingAgency
         ? "Agencia actualizada correctamente."
@@ -207,6 +209,28 @@ export function AgenciesPage() {
         ? { text: failure, tone: "danger" }
         : { text: "Agencia eliminada correctamente.", tone: "success" },
     );
+    // Si no se pudo eliminar (tiene datos asociados), ofrece desactivarla.
+    setDeactivateOffer(
+      failure && agencyToDelete.is_active ? agencyToDelete : null,
+    );
+    void reload();
+  }
+
+  async function setActive(agency: Agency, isActive: boolean) {
+    const failure = await runMutation(async () => {
+      await agenciesApi.update(agency.id, { is_active: isActive });
+    });
+    setDeactivateOffer(null);
+    setNotice(
+      failure
+        ? { text: failure, tone: "danger" }
+        : {
+            text: isActive
+              ? `Agencia ${agency.name} activada.`
+              : `Agencia ${agency.name} desactivada.`,
+            tone: "success",
+          },
+    );
     void reload();
   }
 
@@ -227,7 +251,18 @@ export function AgenciesPage() {
           variant={notice.tone === "danger" ? "destructive" : "default"}
           className="mb-4"
         >
-          <AlertDescription>{notice.text}</AlertDescription>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+            <span>{notice.text}</span>
+            {deactivateOffer && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void setActive(deactivateOffer, false)}
+              >
+                Desactivar
+              </Button>
+            )}
+          </AlertDescription>
         </Alert>
       )}
       {error && (
@@ -325,7 +360,7 @@ export function AgenciesPage() {
                       onToggle={toggle}
                     />
                   </TableHead>
-                  <TableHead className="w-24 pr-6 text-right">
+                  <TableHead className="w-32 pr-6 text-right">
                     Acciones
                   </TableHead>
                 </TableRow>
@@ -394,6 +429,17 @@ export function AgenciesPage() {
                             onClick={() => openEdit(agency)}
                           >
                             <Pencil aria-hidden="true" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`${agency.is_active ? "Desactivar" : "Activar"} ${agency.name}`}
+                            title={agency.is_active ? "Desactivar" : "Activar"}
+                            onClick={() =>
+                              void setActive(agency, !agency.is_active)
+                            }
+                          >
+                            <Power aria-hidden="true" />
                           </Button>
                           <Button
                             variant="ghost"
@@ -484,7 +530,7 @@ export function AgenciesPage() {
                 </SelectContent>
               </Select>
             </div>
-            {editingAgency && (
+            {
               <div className="grid gap-2">
                 <Label htmlFor="agency-active">Estado</Label>
                 <Select
@@ -509,7 +555,7 @@ export function AgenciesPage() {
                   </SelectContent>
                 </Select>
               </div>
-            )}
+            }
             {formError && (
               <Alert variant="destructive">
                 <AlertDescription className="whitespace-pre-line">

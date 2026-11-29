@@ -1,11 +1,8 @@
 import { ImageLightbox } from "@/components/shared/ImageLightbox";
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Check, Copy, MapPin, Plus } from "lucide-react";
-import { toast } from "sonner";
+import { ArrowLeft, Check, Copy, MapPin, Pencil, Plus } from "lucide-react";
 import { agenciesApi, imageSrc, packagesApi } from "@/api";
-import { useAuth } from "@/context/AuthContext";
-import { isSuperAdmin } from "@/lib/roles";
 import { PackageStatusPill } from "@/components/shared/pills";
 import {
   AlertDialog,
@@ -55,9 +52,9 @@ export function PackageTrackingPage() {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const { trackingCode } = useParams();
   const runMutation = useMutationHandler();
-  const { session } = useAuth();
-  const canDeleteEvents = isSuperAdmin(session?.user.role);
-  const [eventToDelete, setEventToDelete] = useState<string | null>(null);
+  // Modo corrección: el historial es solo de anexar; una corrección es un
+  // nuevo movimiento con la nota prefijada "Corrección: ".
+  const [correction, setCorrection] = useState(false);
   const [confirmDelivered, setConfirmDelivered] = useState(false);
 
   const { data, isLoading, error, reload } = usePageData(() =>
@@ -80,9 +77,7 @@ export function PackageTrackingPage() {
 
   const hasCoords = useMemo(
     () =>
-      (tracking?.events ?? []).some(
-        (event) => event.agency?.latitude != null,
-      ),
+      (tracking?.events ?? []).some((event) => event.agency?.latitude != null),
     [tracking],
   );
 
@@ -97,7 +92,8 @@ export function PackageTrackingPage() {
     }
   }
 
-  function openDialog() {
+  function openDialog(asCorrection = false) {
+    setCorrection(asCorrection);
     setForm({
       status: tracking?.status ?? "IN_TRANSIT",
       agency_id: "",
@@ -119,13 +115,20 @@ export function PackageTrackingPage() {
 
   async function runCheckpoint() {
     if (!tracking) return;
+    if (correction && !form.note.trim()) {
+      setFormError("Explica qué se corrige en la nota.");
+      setConfirmDelivered(false);
+      return;
+    }
     setSaving(true);
     setFormError(null);
     const failure = await runMutation(async () => {
       await packagesApi.addEvent(tracking.id, {
         status: form.status,
         agency_id: form.agency_id || undefined,
-        note: form.note.trim() || undefined,
+        note: correction
+          ? `Corrección: ${form.note.trim()}`
+          : form.note.trim() || undefined,
       });
     });
     setSaving(false);
@@ -135,20 +138,6 @@ export function PackageTrackingPage() {
     }
     setConfirmDelivered(false);
     setDialogOpen(false);
-    await reload();
-  }
-
-  async function confirmDeleteEvent() {
-    if (!tracking || !eventToDelete) return;
-    const failure = await runMutation(async () => {
-      await packagesApi.deleteEvent(tracking.id, eventToDelete);
-    });
-    setEventToDelete(null);
-    if (failure) {
-      toast.error("No se pudo eliminar el movimiento", { description: failure });
-      return;
-    }
-    toast.success("Movimiento eliminado");
     await reload();
   }
 
@@ -231,10 +220,16 @@ export function PackageTrackingPage() {
             {tracking.description} · {contactName}
           </p>
         </div>
-        <Button onClick={openDialog}>
-          <Plus data-icon="inline-start" aria-hidden="true" />
-          Registrar movimiento
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => openDialog(true)}>
+            <Pencil data-icon="inline-start" aria-hidden="true" />
+            Registrar corrección
+          </Button>
+          <Button onClick={() => openDialog(false)}>
+            <Plus data-icon="inline-start" aria-hidden="true" />
+            Registrar movimiento
+          </Button>
+        </div>
       </div>
 
       <Card className="mb-6">
@@ -278,16 +273,12 @@ export function PackageTrackingPage() {
           <CardHeader>
             <CardTitle>Recorrido</CardTitle>
             <CardDescription>
-              Historial de movimientos del paquete.
+              Historial de movimientos del paquete. No se puede borrar: para
+              corregir un dato, registra una corrección.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <TrackingTimeline
-              events={tracking.events}
-              onDelete={
-                canDeleteEvents ? (id) => setEventToDelete(id) : undefined
-              }
-            />
+            <TrackingTimeline events={tracking.events} />
           </CardContent>
         </Card>
 
@@ -313,10 +304,13 @@ export function PackageTrackingPage() {
         <DialogContent>
           <form onSubmit={submitCheckpoint} className="grid gap-4">
             <DialogHeader>
-              <DialogTitle>Registrar movimiento</DialogTitle>
+              <DialogTitle>
+                {correction ? "Registrar corrección" : "Registrar movimiento"}
+              </DialogTitle>
               <DialogDescription>
-                Actualiza el estado del paquete y deja constancia en su
-                recorrido.
+                {correction
+                  ? "Agrega un nuevo movimiento que corrige el anterior. El historial no se borra."
+                  : "Actualiza el estado del paquete y deja constancia en su recorrido."}
               </DialogDescription>
             </DialogHeader>
 
@@ -380,12 +374,17 @@ export function PackageTrackingPage() {
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor="checkpoint-note">Nota (opcional)</Label>
+              <Label htmlFor="checkpoint-note">
+                {correction ? "¿Qué se corrige?" : "Nota (opcional)"}
+              </Label>
               <Input
                 id="checkpoint-note"
                 value={form.note}
                 onChange={(event) =>
-                  setForm((current) => ({ ...current, note: event.target.value }))
+                  setForm((current) => ({
+                    ...current,
+                    note: event.target.value,
+                  }))
                 }
                 placeholder="Salió a reparto con el mensajero…"
               />
@@ -400,7 +399,11 @@ export function PackageTrackingPage() {
                 Cancelar
               </Button>
               <Button type="submit" disabled={saving}>
-                {saving ? "Guardando…" : "Registrar"}
+                {saving
+                  ? "Guardando…"
+                  : correction
+                    ? "Registrar corrección"
+                    : "Registrar"}
               </Button>
             </DialogFooter>
           </form>
@@ -429,30 +432,6 @@ export function PackageTrackingPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Confirmación de borrado de un movimiento (solo superadmin). */}
-      <AlertDialog
-        open={Boolean(eventToDelete)}
-        onOpenChange={(open) => !open && setEventToDelete(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>¿Eliminar este movimiento?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Se quitará del recorrido del paquete. Esta acción no se puede
-              deshacer y no cambia el estado actual del paquete.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => void confirmDeleteEvent()}
-            >
-              Eliminar movimiento
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
       <ImageLightbox
         images={tracking.image_urls}
         index={lightboxIndex}

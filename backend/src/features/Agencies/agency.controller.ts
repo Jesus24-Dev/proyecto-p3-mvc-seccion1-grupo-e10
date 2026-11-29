@@ -1,5 +1,5 @@
 import type {Request, Response} from 'express';
-import { AgencyService } from './agency.service';
+import { AgencyService, AgencyServiceError } from './agency.service';
 import type { AgencyResponse } from './agency.types';
 import type { ErrorResponse } from '../../shared/error.responses.types';
 import type { CreateAgencyBody } from './agency.schema';
@@ -34,7 +34,7 @@ export class AgencyController {
             const agency = await this.agencyService.createAgency({
                 name: body.name,
                 location: body.location,
-                is_active: true,
+                is_active: body.is_active ?? true,
                 user_id: body.user_id
             });
             await recordAudit(req, {
@@ -114,7 +114,11 @@ export class AgencyController {
             });
             return res.status(204).json();
         } catch (error){
-            return res.status(404).json({"status": "error", "message": "No se pudo eliminar: la agencia no existe o ya fue eliminada."})
+            if (error instanceof AgencyServiceError) {
+                return res.status(error.statusCode).json({"status": "error", "message": error.message})
+            }
+            console.error("[agency.delete]", error);
+            return res.status(500).json({"status": "error", "message": "No se pudo eliminar la agencia. Intenta de nuevo más tarde."})
         }
     }
 }

@@ -54,7 +54,7 @@ export class PackageController {
             if (!scopeAllowsAgency(scope, agencyId)) {
                 return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
             }
-            const tracking = await this.packageService.addCheckpoint(id, req.body);
+            const {tracking, previousStatus} = await this.packageService.addCheckpoint(id, req.body);
             await recordAudit(req, {
                 action: "package.status_change",
                 entity: "package",
@@ -62,7 +62,7 @@ export class PackageController {
                 detail: `Cambió el estado del paquete ${tracking.tracking_code} a ${req.body.status}`,
                 agency_id: agencyId ?? null,
             });
-            const delivered = req.body.status === "DELIVERED";
+            const delivered = req.body.status === "DELIVERED" && previousStatus !== "DELIVERED";
             await notify({
                 kind: delivered ? "DELIVERY" : "STATE",
                 title: delivered ? "Entrega realizada" : "Cambio de estado",
@@ -143,9 +143,9 @@ export class PackageController {
             if (req.body.contact_id && !scopeAllowsAgency(scope, await this.packageService.getContactAgencyId(req.body.contact_id))) {
                 return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
             }
-            const updatedPackage = await this.packageService.updatePackage(id, req.body);
-            // Editar el paquete a estado "entregado" también dispara el flujo.
-            if (req.body.status === "DELIVERED") {
+            const {package: updatedPackage, previousStatus} = await this.packageService.updatePackage(id, req.body);
+            // Solo dispara el flujo si el estado cambia realmente a "entregado".
+            if (req.body.status === "DELIVERED" && previousStatus !== "DELIVERED") {
                 safeFire(firePackageDelivered(id), "package_delivered");
             }
             return res.status(200).json(updatedPackage);
@@ -167,7 +167,7 @@ export class PackageController {
             if (!scopeAllowsAgency(scope, agencyId)) {
                 return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
             }
-            const {package: moved, backingStatus} = await this.packageService.moveToStage(id, stage_id);
+            const {package: moved, backingStatus, previousStatus, stageChanged} = await this.packageService.moveToStage(id, stage_id);
             await recordAudit(req, {
                 action: "package.stage_change",
                 entity: "package",
@@ -176,8 +176,10 @@ export class PackageController {
                 agency_id: agencyId ?? null,
             });
             // Dispara automatizaciones por cambio de etapa (y de entrega).
-            safeFire(fireStageChanged(id, stage_id), "package_stage_changed");
-            if (backingStatus === "DELIVERED") {
+            if (stageChanged) {
+                safeFire(fireStageChanged(id, stage_id), "package_stage_changed");
+            }
+            if (backingStatus === "DELIVERED" && previousStatus !== "DELIVERED") {
                 safeFire(firePackageDelivered(id), "package_delivered");
             }
             return res.status(200).json(moved);

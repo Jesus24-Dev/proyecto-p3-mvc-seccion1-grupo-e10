@@ -6,6 +6,7 @@ import type {
   PublicTrackingResponse,
   TrackingResponse,
 } from "./package.types.js";
+import type { package_status as PackageStatus } from "../../generated/prisma/client.js";
 import type { AgencyScope } from "../Auth/agencyScope.js";
 
 export class PackageServiceError extends Error {
@@ -23,6 +24,18 @@ export function generateTrackingCode(): string {
   const year = new Date().getFullYear();
   const random = randomBytes(4).toString("hex").toUpperCase();
   return `DRL-${year}-${random}`;
+}
+
+export const COLLECT_PENDING_MESSAGE =
+  "Cobro a destino pendiente: registra el pago antes de entregar.";
+
+function mapDomainError(e: unknown): void {
+  if (e instanceof Error && e.message === "COLLECT_PENDING") {
+    throw new PackageServiceError(COLLECT_PENDING_MESSAGE, 409);
+  }
+  if (e instanceof Error && e.message === "PACKAGE_NOT_FOUND") {
+    throw new PackageServiceError("El paquete solicitado no existe.", 404);
+  }
 }
 
 export class PackageService {
@@ -79,18 +92,20 @@ export class PackageService {
   async addCheckpoint(
     id: string,
     body: AddCheckpointBody,
-  ): Promise<TrackingResponse> {
+  ): Promise<{ tracking: TrackingResponse; previousStatus: PackageStatus }> {
     try {
-      const tracking = await this.packageRepository.addCheckpoint(id, {
-        status: body.status,
-        agency_id: body.agency_id ?? null,
-        note: body.note ?? "",
-      });
+      const { tracking, previousStatus } =
+        await this.packageRepository.addCheckpoint(id, {
+          status: body.status,
+          agency_id: body.agency_id ?? null,
+          note: body.note ?? "",
+        });
       if (!tracking) {
         throw new PackageServiceError("El paquete solicitado no existe.", 404);
       }
-      return tracking;
+      return { tracking, previousStatus };
     } catch (e) {
+      mapDomainError(e);
       if (e instanceof Prisma.PrismaClientKnownRequestError) {
         if (e.code === "P2001" || e.code === "P2025") {
           throw new PackageServiceError("El paquete solicitado no existe.", 404);
@@ -118,6 +133,9 @@ export class PackageService {
       }
       return tracking;
     } catch (e) {
+      if (e instanceof Error && e.message === "EVENT_NOT_FOUND") {
+        throw new PackageServiceError("El movimiento no existe o ya fue eliminado.", 404);
+      }
       if (e instanceof Prisma.PrismaClientKnownRequestError) {
         if (e.code === "P2001" || e.code === "P2025") {
           throw new PackageServiceError("El movimiento no existe o ya fue eliminado.", 404);
@@ -161,6 +179,7 @@ export class PackageService {
     try {
       return await this.packageRepository.update(id, body);
     } catch (e) {
+      mapDomainError(e);
       if (e instanceof Prisma.PrismaClientKnownRequestError) {
         if (e.code === "P2001" || e.code === "P2025") {
           throw new PackageServiceError(
@@ -184,6 +203,7 @@ export class PackageService {
     try {
       return await this.packageRepository.setStage(id, stageId);
     } catch (e) {
+      mapDomainError(e);
       if (e instanceof Error && e.message === "PACKAGE_NOT_FOUND") {
         throw new PackageServiceError("El paquete solicitado no existe.", 404);
       }

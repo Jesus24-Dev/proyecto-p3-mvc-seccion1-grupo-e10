@@ -51,6 +51,42 @@ type CheckpointInput = {
   note?: string;
 };
 
+type Tx = Prisma.TransactionClient;
+
+/**
+ * Un paquete con cobro a destino (alguna transacción COLLECT) solo puede
+ * entregarse si tiene un pago APROBADO o en EFECTIVO (no rechazado).
+ */
+async function assertCollectSettled(tx: Tx, packageId: string) {
+  const collect = await tx.transactions.findMany({
+    where: { package_id: packageId, kind: "COLLECT", deleted_at: null },
+    select: { status: true, method: true },
+  });
+  if (collect.length === 0) return;
+  const settled = collect.some(
+    (t) => t.status === "APPROVED" || (t.method === "CASH" && t.status !== "REJECTED"),
+  );
+  if (!settled) {
+    throw new Error("COLLECT_PENDING");
+  }
+}
+
+/** Sincroniza stage_id con la etapa del sistema que respalda `status`. */
+async function syncSystemStage(tx: Tx, packageId: string, status: PackageStatus) {
+  const stage = await tx.pipeline_stages.findFirst({
+    where: { status, is_system: true },
+    select: { id: true },
+  });
+  if (stage) {
+    await tx.packages.update({
+      where: { id: packageId },
+      data: { stage_id: stage.id },
+      select: { id: true },
+    });
+  }
+  return stage?.id ?? null;
+}
+
 export class PackageRepository {
   async findAll(scope?: AgencyScope): Promise<PackageEntity[]> {
     return await prisma.packages.findMany({
@@ -172,13 +208,16 @@ export class PackageRepository {
     return created;
   }
 
-  async update(id: string, body: CreatePackageBody): Promise<PackageEntity> {
+  async update(id: string, body: CreatePackageBody) {
     // El tracking_code nunca cambia después de generado.
     return await prisma.$transaction(async (tx) => {
       const before = await tx.packages.findUnique({
         where: { id: id },
         select: { status: true },
       });
+      if (before && body.status === "DELIVERED" && before.status !== "DELIVERED") {
+        await assertCollectSettled(tx, id);
+      }
       const updated = await tx.packages.update({
         where: { id: id },
         data: {
@@ -186,7 +225,7 @@ export class PackageRepository {
           weight_kg: body.weight_kg,
           dimensions: body.dimensions ?? "",
           contact_id: body.contact_id,
-          order_id: body.order_id ?? null,
+          ...(body.order_id !== undefined ? { order_id: body.order_id } : {}),
           ...(body.image_urls ? { image_urls: body.image_urls } : {}),
           ...(body.status ? { status: body.status } : {}),
         },
@@ -202,20 +241,11 @@ export class PackageRepository {
             note: "Estado actualizado",
           },
         });
-        const stage = await tx.pipeline_stages.findFirst({
-          where: { status: updated.status, is_system: true },
-          select: { id: true },
-        });
-        if (stage) {
-          await tx.packages.update({
-            where: { id: id },
-            data: { stage_id: stage.id },
-          });
-          updated.stage_id = stage.id;
-        }
+        const stageId = await syncSystemStage(tx, id, updated.status);
+        if (stageId) updated.stage_id = stageId;
       }
 
-      return updated;
+      return { package: updated, previousStatus: before?.status ?? null };
     });
   }
 
@@ -240,6 +270,9 @@ export class PackageRepository {
       if (!before) {
         throw new Error("PACKAGE_NOT_FOUND");
       }
+      if (stage.status === "DELIVERED" && before.status !== "DELIVERED") {
+        await assertCollectSettled(tx, id);
+      }
       const updated = await tx.packages.update({
         where: { id: id },
         data: {
@@ -258,18 +291,34 @@ export class PackageRepository {
           },
         });
       }
-      return { package: updated, backingStatus: stage.status };
+      return {
+        package: updated,
+        backingStatus: stage.status,
+        previousStatus: before.status,
+        stageChanged: before.stage_id !== stage.id,
+      };
     });
   }
 
-  /** Registra un movimiento manual y actualiza el estado del paquete. */
+  /** Registra un movimiento manual y actualiza el estado y la etapa del paquete. */
   async addCheckpoint(id: string, data: CheckpointInput) {
     return await prisma.$transaction(async (tx) => {
+      const before = await tx.packages.findUnique({
+        where: { id: id },
+        select: { status: true },
+      });
+      if (!before) {
+        throw new Error("PACKAGE_NOT_FOUND");
+      }
+      if (data.status === "DELIVERED" && before.status !== "DELIVERED") {
+        await assertCollectSettled(tx, id);
+      }
       await tx.packages.update({
         where: { id: id },
         data: { status: data.status },
         select: { id: true },
       });
+      await syncSystemStage(tx, id, data.status);
       await tx.package_events.create({
         data: {
           package_id: id,
@@ -278,10 +327,11 @@ export class PackageRepository {
           note: data.note ?? "",
         },
       });
-      return await tx.packages.findUnique({
+      const tracking = await tx.packages.findUnique({
         where: { id: id },
         select: trackingSelect,
       });
+      return { tracking, previousStatus: before.status };
     });
   }
 
@@ -291,15 +341,33 @@ export class PackageRepository {
     });
   }
 
-  // Elimina un movimiento (checkpoint) del recorrido y devuelve el rastreo
-  // actualizado. No toca el estado actual del paquete.
+  // Elimina un movimiento (checkpoint) del recorrido (solo superadmin). Acota
+  // por paquete y recalcula estado y etapa desde el último movimiento restante.
   async deleteEvent(packageId: string, eventId: string) {
-    await prisma.package_events.delete({
-      where: { id: eventId },
-    });
-    return await prisma.packages.findUnique({
-      where: { id: packageId },
-      select: trackingSelect,
+    return await prisma.$transaction(async (tx) => {
+      const removed = await tx.package_events.deleteMany({
+        where: { id: eventId, package_id: packageId },
+      });
+      if (removed.count === 0) {
+        throw new Error("EVENT_NOT_FOUND");
+      }
+      const latest = await tx.package_events.findFirst({
+        where: { package_id: packageId },
+        orderBy: { created_at: "desc" },
+        select: { status: true },
+      });
+      if (latest) {
+        await tx.packages.update({
+          where: { id: packageId },
+          data: { status: latest.status },
+          select: { id: true },
+        });
+        await syncSystemStage(tx, packageId, latest.status);
+      }
+      return await tx.packages.findUnique({
+        where: { id: packageId },
+        select: trackingSelect,
+      });
     });
   }
 }

@@ -3,6 +3,16 @@ import { AgencyRepository } from "./agency.repository.js";
 import type { CreateAgencyBody } from "./agency.schema.js";
 import type { AgencyScope } from "../Auth/agencyScope.js";
 
+export class AgencyServiceError extends Error {
+  constructor(
+    message: string,
+    public readonly statusCode: number,
+  ) {
+    super(message);
+    this.name = "AgencyServiceError";
+  }
+}
+
 export class AgencyService {
   constructor(private agencyRepository: AgencyRepository) {}
 
@@ -27,6 +37,7 @@ export class AgencyService {
           throw new Error(`No se encontró agencia con ID ${id}`);
         }
       }
+      throw e;
     }
   }
 
@@ -35,10 +46,20 @@ export class AgencyService {
       await this.agencyRepository.delete(id);
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError) {
-        if (e.code === "P2001") {
-          throw new Error(`No se encontró agencia con ID ${id}`);
+        if (e.code === "P2001" || e.code === "P2025") {
+          throw new AgencyServiceError(
+            "No se pudo eliminar: la agencia no existe o ya fue eliminada.",
+            404,
+          );
+        }
+        if (e.code === "P2003") {
+          throw new AgencyServiceError(
+            "La agencia tiene envíos o contactos asociados; desactívala en lugar de eliminarla.",
+            409,
+          );
         }
       }
+      throw e;
     }
   }
 

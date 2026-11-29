@@ -51,7 +51,7 @@ export class AgencyRepository {
             data: {
                 name: body.name,
                 location: body.location,
-                is_active: true,
+                is_active: body.is_active ?? true,
                 user_id: body.user_id
             }
         });    
@@ -62,7 +62,7 @@ export class AgencyRepository {
             data: {
                 name: body.name,
                 location: body.location,
-                is_active: body.is_active ? body.is_active : true,
+                ...(body.is_active !== undefined ? { is_active: body.is_active } : {}),
             }
         });
     }

@@ -358,6 +358,7 @@ export function PaymentsPage() {
           ) : filtered.length === 0 ? (
             <EmptyState
               icon={Banknote}
+              illustration={search || statusFilter !== "ALL" ? "search" : "payment"}
               title={search || statusFilter !== "ALL" ? "Sin resultados" : "Aún no hay pagos"}
               hint={
                 search || statusFilter !== "ALL"

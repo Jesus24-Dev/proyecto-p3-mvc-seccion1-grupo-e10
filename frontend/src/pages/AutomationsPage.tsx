@@ -311,6 +311,7 @@ export function AutomationsPage() {
           <CardContent>
             <EmptyState
               icon={Workflow}
+              illustration="flow"
               title="Aún no hay automatizaciones"
               hint="Crea tu primer flujo: elige un disparador y encadena esperas, mensajes y etiquetas."
               action={

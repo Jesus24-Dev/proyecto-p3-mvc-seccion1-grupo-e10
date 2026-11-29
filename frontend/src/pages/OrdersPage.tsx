@@ -368,6 +368,7 @@ export function OrdersPage() {
           ) : filteredOrders.length === 0 ? (
             <EmptyState
               icon={Package}
+              illustration={search ? "search" : "route"}
               title={search ? "Sin resultados" : "Aún no hay envíos"}
               hint={
                 search

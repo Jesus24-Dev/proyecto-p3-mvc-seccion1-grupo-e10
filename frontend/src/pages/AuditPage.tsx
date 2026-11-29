@@ -223,6 +223,7 @@ export function AuditPage() {
           ) : filtered.length === 0 ? (
             <EmptyState
               icon={ScrollText}
+              illustration={search || entityFilter !== "ALL" || agencyFilter !== "ALL" ? "search" : "document"}
               title={search || entityFilter !== "ALL" || agencyFilter !== "ALL" ? "Sin resultados" : "Sin registros de auditoría"}
               hint={
                 search || entityFilter !== "ALL" || agencyFilter !== "ALL"

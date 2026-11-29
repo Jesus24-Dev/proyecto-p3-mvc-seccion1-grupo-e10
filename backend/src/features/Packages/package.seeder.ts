@@ -20,6 +20,24 @@ const EVENT_NOTE: Record<package_status, string> = {
   RETURNED: "Devuelto al remitente",
 };
 
+// Fotos de demostración (frontend/public/demo-packages), por descripción.
+const DEMO_PHOTOS: Array<[RegExp, string[]]> = [
+  [/licuadora/i, ["electrodomestico"]],
+  [/documentos/i, ["documentos"]],
+  [/repuestos de moto/i, ["repuestos-motor", "caja-carton"]],
+  [/juguetes/i, ["juguetes"]],
+  [/taladros/i, ["taladro"]],
+  [/resmas/i, ["resmas-papel"]],
+  [/medicinas/i, ["caja-carton"]],
+  [/repuestos electr/i, ["laptop", "telefono"]],
+  [/ropa y calzado/i, ["ropa", "zapatillas"]],
+];
+
+function demoPhotosFor(description: string): string[] {
+  const match = DEMO_PHOTOS.find(([pattern]) => pattern.test(description));
+  return (match?.[1] ?? ["caja-carton"]).map((slug) => `/demo-packages/${slug}.jpg`);
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Estados que ocurren en la sede de origen; el resto, en destino. */
@@ -78,6 +96,7 @@ export async function seedPackages() {
         description: seedPackage.description,
         weight_kg: seedPackage.weight_kg,
         status: seedPackage.status,
+        image_urls: demoPhotosFor(seedPackage.description),
         contact_id: contact.id,
         order_id: order?.id ?? null,
         ...("created_at" in seedPackage ? { created_at: seedPackage.created_at } : {}),
@@ -87,6 +106,7 @@ export async function seedPackages() {
         description: seedPackage.description,
         weight_kg: seedPackage.weight_kg,
         status: seedPackage.status,
+        image_urls: demoPhotosFor(seedPackage.description),
         contact_id: contact.id,
         order_id: order?.id ?? null,
         ...("created_at" in seedPackage ? { created_at: seedPackage.created_at } : {}),

@@ -659,6 +659,7 @@ export function ContactsPage() {
           ) : filteredContacts.length === 0 ? (
             <EmptyState
               icon={BookUser}
+              illustration={search ? "search" : "people"}
               title={search ? "Sin resultados" : "Aún no hay contactos"}
               hint={
                 search

@@ -536,6 +536,7 @@ export function PackagesPage() {
           ) : filteredPackages.length === 0 ? (
             <EmptyState
               icon={Boxes}
+              illustration={search ? "search" : "box"}
               title={search ? "Sin resultados" : "Aún no hay paquetes"}
               hint={
                 search

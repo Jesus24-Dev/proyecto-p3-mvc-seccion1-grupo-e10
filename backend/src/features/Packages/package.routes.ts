@@ -9,6 +9,7 @@ import {
   UpdatePackageSchema,
 } from "./package.schema.js";
 import { validate } from "../../shared/validate.js";
+import { rejectControlCharsParam } from "../../shared/paramGuard.js";
 import { requireAdmin, requireSuperAdmin } from "../Auth/auth.middleware.js";
 
 const router = Router();
@@ -18,6 +19,7 @@ const service = new PackageService(repository);
 const controller = new PackageController(service);
 
 router.use(requireAdmin);
+router.param("id", rejectControlCharsParam);
 router.get('/', controller.getPackages);
 // Debe ir antes de '/:id' para que "tracking" no se interprete como un id.
 router.get('/tracking/:code', controller.getPackageByTrackingCode);

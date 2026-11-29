@@ -27,6 +27,10 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
   } else if (type === "entity.too.large") {
     status = 400;
     message = "El archivo o cuerpo excede el tamaño máximo permitido.";
+  } else if (err instanceof URIError) {
+    // decodeURIComponent falló al leer un parámetro de la ruta.
+    status = 400;
+    message = "La URL contiene caracteres no válidos.";
   } else {
     console.error("[error]", err);
   }

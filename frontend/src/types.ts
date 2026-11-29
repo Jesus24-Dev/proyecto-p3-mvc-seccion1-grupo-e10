@@ -293,8 +293,6 @@ export interface SystemConfig {
   company_email: string;
   sender_email: string;
   support_email: string;
-  bank_api_key: string;
-  ml_api_key: string;
   /** Tasa de cambio manual Bs/USD (bolívares por 1 USD). 0 = sin configurar. */
   bs_rate: number;
   updated_at: string;

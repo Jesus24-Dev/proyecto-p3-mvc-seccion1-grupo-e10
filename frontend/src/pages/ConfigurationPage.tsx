@@ -3,7 +3,6 @@ import {
   ArrowDown,
   ArrowUp,
   Building2,
-  KeyRound,
   Mail,
   Plus,
   Trash2,
@@ -38,8 +37,6 @@ type Form = {
   company_email: string;
   sender_email: string;
   support_email: string;
-  bank_api_key: string;
-  ml_api_key: string;
 };
 
 const EMPTY: Form = {
@@ -50,8 +47,6 @@ const EMPTY: Form = {
   company_email: "",
   sender_email: "",
   support_email: "",
-  bank_api_key: "",
-  ml_api_key: "",
 };
 
 export function ConfigurationPage() {
@@ -77,8 +72,6 @@ export function ConfigurationPage() {
       company_email: data.company_email,
       sender_email: data.sender_email,
       support_email: data.support_email,
-      bank_api_key: data.bank_api_key,
-      ml_api_key: data.ml_api_key,
     });
   }
 
@@ -173,23 +166,6 @@ export function ConfigurationPage() {
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <Field label="Correo remitente" id="cfg-sender" value={form.sender_email} onChange={(v) => set("sender_email", v)} placeholder="no-reply@drlogistics.local" />
             <Field label="Correo de soporte" id="cfg-support" value={form.support_email} onChange={(v) => set("support_email", v)} placeholder="soporte@drlogistics.local" />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <KeyRound className="size-5 text-muted-foreground" aria-hidden="true" />
-              Integraciones (APIs)
-            </CardTitle>
-            <CardDescription>
-              Claves de Banco Mercantil y Mercado Libre. Simuladas en esta
-              entrega: se guardan pero no se usan.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
-            <Field label="Clave API Banco Mercantil" id="cfg-bank" value={form.bank_api_key} onChange={(v) => set("bank_api_key", v)} placeholder="••••••••" />
-            <Field label="Clave API Mercado Libre" id="cfg-ml" value={form.ml_api_key} onChange={(v) => set("ml_api_key", v)} placeholder="••••••••" />
           </CardContent>
         </Card>
 

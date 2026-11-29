@@ -54,7 +54,7 @@ export class PaymentRepository {
     const bank =
       body.method === "CASH"
         ? "Efectivo"
-        : body.bank?.trim() || "Banco Mercantil";
+        : body.bank?.trim() || "Banco";
     return await prisma.transactions.create({
       data: {
         reference,

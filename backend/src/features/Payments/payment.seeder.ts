@@ -37,14 +37,14 @@ export async function seedPayments() {
     const paidAt = new Date(now - row.daysAgo * DAY_MS);
     const note =
       row.status === payment_status.APPROVED
-        ? "Validado con Banco Mercantil (simulado)."
+        ? "Validado con el banco (simulado)."
         : row.status === payment_status.REJECTED
           ? "El banco no encontró la referencia (simulado)."
           : "";
     const transaction = await prisma.transactions.create({
       data: {
         reference: row.reference,
-        bank: "Banco Mercantil",
+        bank: "Banco",
         amount: row.amount,
         status: row.status,
         paid_at: paidAt,

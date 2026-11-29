@@ -272,7 +272,7 @@ export function PaymentsPage() {
     <>
       <PageHeader
         title="Transacciones"
-        description="Pagos reportados por los clientes y su validación contra el Banco Mercantil (simulada)."
+        description="Pagos reportados por los clientes y su validación contra el banco (simulada)."
       >
         <Button onClick={openCreate}>
           <Plus data-icon="inline-start" aria-hidden="true" />
@@ -525,7 +525,7 @@ export function PaymentsPage() {
             <DialogHeader>
               <DialogTitle>Registrar pago</DialogTitle>
               <DialogDescription>
-                El pago queda pendiente hasta validarlo contra el Banco Mercantil.
+                El pago queda pendiente hasta validarlo contra el banco.
               </DialogDescription>
             </DialogHeader>
             {formError && (

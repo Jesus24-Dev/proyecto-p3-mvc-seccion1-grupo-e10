@@ -29,7 +29,7 @@ export class PaymentService {
   }
 
   /**
-   * Validación automática contra el Banco Mercantil (SIMULADA). En un sistema
+   * Validación automática contra el banco (SIMULADA). En un sistema
    * real se consultaría la API bancaria por la referencia y se cotejaría monto
    * y fecha. Aquí aprobamos si la referencia parece válida y el monto es > 0.
    */
@@ -55,7 +55,7 @@ export class PaymentService {
     const amountOk = payment.amount > 0;
     const approved = referenceFound && amountOk;
 
-    const channel = payment.method === "MOBILE_PAYMENT" ? "Pago Móvil" : "Banco Mercantil";
+    const channel = payment.method === "MOBILE_PAYMENT" ? "Pago Móvil" : "Banco";
     return await this.paymentRepository.setStatus(
       id,
       approved ? "APPROVED" : "REJECTED",

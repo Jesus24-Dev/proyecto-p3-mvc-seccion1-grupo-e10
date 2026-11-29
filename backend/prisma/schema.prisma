@@ -461,9 +461,6 @@ model system_config {
   // Correo remitente y de soporte.
   sender_email String @default("")
   support_email String @default("")
-  // Claves de API (simuladas): se guardan pero no se usan en esta entrega.
-  bank_api_key String @default("")
-  ml_api_key String @default("")
   // Tasa de cambio manual Bs/USD (bolívares por 1 USD). 0 = sin configurar.
   bs_rate Float @default(0)
   updated_at DateTime @default(now()) @updatedAt
@@ -513,7 +510,7 @@ model transactions {
   id String @id @default(uuid())
   // Referencia bancaria reportada por el cliente.
   reference String
-  bank String @default("Banco Mercantil")
+  bank String @default("Banco")
   amount Float
   status payment_status @default(PENDING)
   // Medio por el que se recibió el pago (transferencia/pago móvil/efectivo).

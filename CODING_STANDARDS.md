@@ -39,3 +39,9 @@ Referencia viva: `Orders` y `Packages`.
   Por qué: un cambio en auth o alcance se arregla en un sitio.
 - Toda regla de negocio o de alcance nueva trae su prueba, incluido el caso negativo (fuera de alcance, estado no permitido).
 - Verificar con `npm test && npx tsc --noEmit -p .` en `backend/`.
+
+## Tablas del panel
+- Toda tabla de datos usa la barra común de filtros (`TableFilters` + `useTableFilters`) con búsqueda y filtros por categoría, y tiene paginación (`TablePagination`). Orden antes de paginar.
+  Por qué: regla del dueño del producto; las listas crecen y deben poder acotarse igual en todas las pantallas.
+  Ref: `frontend/src/components/shared/TableFilters.tsx`, `frontend/src/pages/OrdersPage.tsx`.
+- Los textos de la UI siguen `GLOSSARY.md` (p. ej. "Pagos", "Operador de sede", envío "Completado").

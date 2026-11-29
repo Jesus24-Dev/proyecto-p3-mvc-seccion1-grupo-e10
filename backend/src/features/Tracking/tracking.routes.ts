@@ -11,6 +11,10 @@ import type { ErrorResponse } from "../../shared/error.responses.types.js";
 // Router PÚBLICO de rastreo: cualquiera puede consultar el recorrido de un
 // paquete con su código, sin token de administrador. La respuesta es una
 // versión recortada (sin datos personales del contacto).
+const MAX_CODE_LENGTH = 64;
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+
 const router = Router();
 
 const service = new PackageService(new PackageRepository());
@@ -21,8 +25,17 @@ router.get(
     req: Request<{ code: string }>,
     res: Response<PublicTrackingResponse | ErrorResponse>,
   ) => {
+    const { code } = req.params;
+    // Un código con caracteres de control (p. ej. NUL) o demasiado largo no
+    // puede existir; Postgres rechaza el NUL con un 500, así que se corta aquí.
+    if (code.length > MAX_CODE_LENGTH || CONTROL_CHARS.test(code)) {
+      return res.status(404).json({
+        status: "error",
+        message: "No encontramos un paquete con ese código de rastreo.",
+      });
+    }
     try {
-      const tracking = await service.getPublicTracking(req.params.code);
+      const tracking = await service.getPublicTracking(code);
       return res.status(200).json(tracking);
     } catch (error) {
       if (error instanceof PackageServiceError) {

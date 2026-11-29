@@ -1,8 +1,6 @@
 import request from "supertest";
-import jwt from "jsonwebtoken";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-process.env.JWT_SECRET = "test-secret";
+import { authHeader } from "./helpers/auth";
 
 type Row = { id: string; agency_id: string };
 const mocks = vi.hoisted(() => ({
@@ -28,8 +26,7 @@ vi.mock("../database/prisma", () => ({
 
 const { app } = await import("../app.js");
 
-const sign = (role: string) =>
-  ({ Authorization: `Bearer ${jwt.sign({ sub: "u1", email: "a@b.c", role }, "test-secret")}` });
+const sign = (role: string) => authHeader({ role });
 const distributor = sign("DISTRIBUTOR");
 const admin = sign("ADMIN");
 

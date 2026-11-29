@@ -1,8 +1,6 @@
 import request from "supertest";
-import jwt from "jsonwebtoken";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-process.env.JWT_SECRET = "test-secret";
+import { authHeader } from "./helpers/auth";
 
 const mocks = vi.hoisted(() => ({
   findMany: vi.fn(),
@@ -25,8 +23,7 @@ vi.mock("../database/prisma", () => ({
 
 const { app } = await import("../app.js");
 
-const token = jwt.sign({ sub: "u1", email: "a@b.c", role: "SUPERADMIN" }, "test-secret");
-const auth = { Authorization: `Bearer ${token}` };
+const auth = authHeader({ role: "SUPERADMIN" });
 const SECRETS = ["password", "reset_token", "reset_expires", "magic_token", "magic_expires"];
 
 // Simula Prisma: devuelve solo lo que pide `select` (o todo si no hay select).

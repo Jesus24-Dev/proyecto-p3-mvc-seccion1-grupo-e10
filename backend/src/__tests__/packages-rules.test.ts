@@ -1,8 +1,6 @@
 import request from "supertest";
-import jwt from "jsonwebtoken";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-process.env.JWT_SECRET = "test-secret";
+import { authHeader } from "./helpers/auth";
 
 const m = vi.hoisted(() => {
   const tx = {
@@ -29,27 +27,22 @@ vi.mock("../database/prisma", () => ({
     agencies: { delete: m.agencyDelete, create: m.agencyCreate, update: m.agencyUpdate },
   },
 }));
-vi.mock("../features/Auth/agencyScope.js", async (orig) => ({
-  ...(await orig<object>()),
-  resolveWriteScope: async () => ({ all: true, ids: [] }),
-  resolveAgencyScope: async () => ({ all: true, ids: [] }),
-}));
+vi.mock("../features/Auth/agencyScope.js", async (orig) =>
+  (await import("./helpers/scope")).agencyScopeMock(await orig<object>()));
 vi.mock("../features/Audit/audit.helper.js", () => ({ recordAudit: vi.fn() }));
 vi.mock("../features/Notifications/notification.helper.js", () => ({ notify: vi.fn() }));
-vi.mock("../features/Automations/engine/index.js", async (orig) => ({
-  ...(await orig<object>()),
-  firePackageDelivered: m.firePackageDelivered,
-  fireStageChanged: m.fireStageChanged,
-  safeFire: (p: unknown) => p,
-}));
+vi.mock("../features/Automations/engine/index.js", async (orig) =>
+  (await import("./helpers/engine")).engineMock(await orig<object>(), {
+    firePackageDelivered: m.firePackageDelivered,
+    fireStageChanged: m.fireStageChanged,
+  }));
 
 const { app } = await import("../app.js");
 const { Prisma } = await import("../generated/prisma/client.js");
 const { PackageService } = await import("../features/Packages/package.service.js");
 
 const G = "11111111-1111-4111-8111-111111111111";
-const sign = (role: string) =>
-  ({ Authorization: `Bearer ${jwt.sign({ sub: "u1", email: "a@b.c", role }, "test-secret")}` });
+const sign = (role: string) => authHeader({ role });
 const admin = sign("ADMIN");
 const superadmin = sign("SUPERADMIN");
 const PENDING_MSG = "Cobro a destino pendiente: registra el pago antes de entregar.";

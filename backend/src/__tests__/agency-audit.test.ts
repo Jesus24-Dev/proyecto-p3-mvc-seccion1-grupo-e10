@@ -1,8 +1,6 @@
 import request from "supertest";
-import jwt from "jsonwebtoken";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-process.env.JWT_SECRET = "test-secret";
+import { authHeader } from "./helpers/auth";
 
 const mocks = vi.hoisted(() => ({
   recordAudit: vi.fn(),
@@ -11,18 +9,14 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../database/prisma", () => ({ prisma: {} }));
 vi.mock("../features/Audit/audit.helper.js", () => ({ recordAudit: mocks.recordAudit }));
-vi.mock("../features/Auth/agencyScope.js", async (orig) => ({
-  ...(await orig<object>()),
-  resolveWriteScope: async () => mocks.scope,
-  resolveAgencyScope: async () => mocks.scope,
-}));
+vi.mock("../features/Auth/agencyScope.js", async (orig) =>
+  (await import("./helpers/scope")).agencyScopeMock(await orig<object>(), () => mocks.scope));
 
 const { app } = await import("../app.js");
 const { AgencyService } = await import("../features/Agencies/agency.service.js");
 const { OrderService } = await import("../features/Orders/order.service.js");
 
-const token = jwt.sign({ sub: "u1", email: "a@b.c", role: "ADMIN" }, "test-secret");
-const auth = { Authorization: `Bearer ${token}` };
+const auth = authHeader();
 const agency = { id: "ag1", name: "Sede", location: "Caracas" };
 const order = {
   id: "o1",

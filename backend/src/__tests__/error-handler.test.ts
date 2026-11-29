@@ -1,6 +1,6 @@
-import jwt from "jsonwebtoken";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { signToken } from "./helpers/auth";
 
 const putMock = vi.hoisted(() => vi.fn());
 const getMock = vi.hoisted(() => vi.fn());
@@ -11,8 +11,7 @@ import { app } from "../app.js";
 let token: string;
 
 beforeAll(() => {
-  process.env.JWT_SECRET = "test-secret";
-  token = jwt.sign({ sub: "u1", email: "a@b.c", role: "ADMIN" }, "test-secret");
+  token = signToken();
 });
 
 beforeEach(() => {

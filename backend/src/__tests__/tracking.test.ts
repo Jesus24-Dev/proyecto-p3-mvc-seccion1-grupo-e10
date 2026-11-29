@@ -1,25 +1,14 @@
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-process.env.JWT_SECRET = "test-secret";
-
 const mocks = vi.hoisted(() => ({ findFirst: vi.fn(), findUnique: vi.fn() }));
 
-vi.mock("../database/prisma", () => ({
-  prisma: new Proxy(
-    {},
-    {
-      get: () =>
-        new Proxy(
-          {},
-          {
-            get: (_t, method) =>
-              method === "findUnique" ? mocks.findUnique : mocks.findFirst,
-          },
-        ),
-    },
-  ),
-}));
+vi.mock("../database/prisma", async () =>
+  (await import("./helpers/prisma")).prismaProxyModule({
+    findUnique: mocks.findUnique,
+    findFirst: mocks.findFirst,
+  }));
+
 
 const { app } = await import("../app.js");
 

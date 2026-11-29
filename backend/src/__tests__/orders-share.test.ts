@@ -1,8 +1,6 @@
 import request from "supertest";
-import jwt from "jsonwebtoken";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-process.env.JWT_SECRET = "test-secret";
+import { authHeader } from "./helpers/auth";
 
 const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(),
@@ -10,19 +8,16 @@ const mocks = vi.hoisted(() => ({
   scope: { all: true, ids: [] as string[] },
 }));
 
-vi.mock("../database/prisma", () => ({
-  prisma: { orders: { findUnique: mocks.findUnique, update: mocks.update } },
-}));
-vi.mock("../features/Auth/agencyScope.js", async (orig) => ({
-  ...(await orig<object>()),
-  resolveWriteScope: async () => mocks.scope,
-  resolveAgencyScope: async () => mocks.scope,
-}));
+vi.mock("../database/prisma", async () =>
+  (await import("./helpers/prisma")).prismaModule({
+    orders: { findUnique: mocks.findUnique, update: mocks.update },
+  }));
+vi.mock("../features/Auth/agencyScope.js", async (orig) =>
+  (await import("./helpers/scope")).agencyScopeMock(await orig<object>(), () => mocks.scope));
 
 const { app } = await import("../app.js");
 
-const token = jwt.sign({ sub: "u1", email: "a@b.c", role: "ADMIN" }, "test-secret");
-const auth = { Authorization: `Bearer ${token}` };
+const auth = authHeader();
 const existing = {
   id: "o1",
   user_id: "u",

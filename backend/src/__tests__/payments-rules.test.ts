@@ -1,8 +1,6 @@
 import request from "supertest";
-import jwt from "jsonwebtoken";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-process.env.JWT_SECRET = "test-secret";
+import { authHeader } from "./helpers/auth";
 
 const mocks = vi.hoisted(() => ({
   txFindUnique: vi.fn(),
@@ -27,16 +25,12 @@ vi.mock("../database/prisma", () => ({
 }));
 vi.mock("../features/Audit/audit.helper.js", () => ({ recordAudit: vi.fn() }));
 vi.mock("../features/Notifications/notification.helper.js", () => ({ notify: vi.fn() }));
-vi.mock("../features/Auth/agencyScope.js", async (orig) => ({
-  ...(await orig<object>()),
-  resolveWriteScope: async () => ({ all: true, ids: [] }),
-  resolveAgencyScope: async () => ({ all: true, ids: [] }),
-}));
+vi.mock("../features/Auth/agencyScope.js", async (orig) =>
+  (await import("./helpers/scope")).agencyScopeMock(await orig<object>()));
 
 const { app } = await import("../app.js");
 
-const token = jwt.sign({ sub: "u1", email: "a@b.c", role: "ADMIN" }, "test-secret");
-const auth = { Authorization: `Bearer ${token}` };
+const auth = authHeader();
 const CONTACT = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
 

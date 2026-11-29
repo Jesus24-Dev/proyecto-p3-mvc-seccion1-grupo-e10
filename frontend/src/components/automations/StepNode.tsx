@@ -3,6 +3,7 @@ import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
 import {
   CheckCircle2,
   Copy,
+  FlaskConical,
   GitBranch,
   Pencil,
   Plus,
@@ -30,6 +31,9 @@ export type NodeLiveInfo = {
   lastError?: string;
 };
 
+/** Resultado reciente de "Probar este paso", inyectado en `data.__test`. */
+export type NodeTestInfo = { result: "OK" | "ERROR" | "INFO" };
+
 /**
  * Nodo vertical del lienzo (estilo GHL): entra por arriba y sale por abajo.
  * Los pasos con ramas (condición / switch) muestran una etiqueta y un botón
@@ -49,6 +53,8 @@ export function StepNodeComponent({ id, data, selected }: NodeProps<StepNode>) {
   // Modo "En vivo": el editor inyecta los agregados de ejecución y el nodo se
   // vuelve de solo lectura (sin toolbar ni botones "+").
   const live = (data as StepData & { __live?: NodeLiveInfo }).__live;
+  // Anillo transitorio con el resultado de la última prueba del paso.
+  const testInfo = (data as StepData & { __test?: NodeTestInfo }).__test;
   // Estado del nodo en vivo: en curso (hay contactos), error, hecho
   // (ya pasaron y sin error) o pendiente (nadie ha pasado aún).
   const liveStatus: "running" | "error" | "done" | "pending" | null = !live
@@ -77,7 +83,7 @@ export function StepNodeComponent({ id, data, selected }: NodeProps<StepNode>) {
 
   // Acciones sobre el nodo (editar/duplicar/eliminar): las escucha el editor.
   function requestAction(
-    action: "edit" | "duplicate" | "delete",
+    action: "edit" | "duplicate" | "delete" | "test",
     event: React.MouseEvent<HTMLButtonElement>,
   ) {
     event.stopPropagation();
@@ -94,6 +100,10 @@ export function StepNodeComponent({ id, data, selected }: NodeProps<StepNode>) {
         className={cn(
           "group/node relative w-60 rounded-xl border bg-background p-3 shadow-sm transition-all",
           selected && "border-ring ring-3 ring-ring/30",
+          testInfo?.result === "OK" && "border-success ring-3 ring-success/40",
+          testInfo?.result === "ERROR" &&
+            "border-destructive ring-3 ring-destructive/40",
+          testInfo?.result === "INFO" && "border-primary ring-3 ring-primary/30",
           // En vivo: el borde codifica el estado del nodo.
           liveStatus === "running" &&
             "border-primary ring-3 ring-primary/30 shadow-md",
@@ -155,6 +165,15 @@ export function StepNodeComponent({ id, data, selected }: NodeProps<StepNode>) {
             </button>
             {!isTrigger && (
               <>
+                <button
+                  type="button"
+                  className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  aria-label="Probar este paso"
+                  title="Probar este paso"
+                  onClick={(event) => requestAction("test", event)}
+                >
+                  <FlaskConical className="size-3.5" aria-hidden="true" />
+                </button>
                 <button
                   type="button"
                   className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"

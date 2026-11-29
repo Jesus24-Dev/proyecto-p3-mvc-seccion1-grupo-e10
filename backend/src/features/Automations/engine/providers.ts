@@ -35,6 +35,26 @@ export interface MessageProvider {
   }): Promise<{ detail: string }>;
 }
 
+// HTML final de un correo: las plantillas del constructor de bloques ya traen
+// su diseño; el resto se inserta en la plantilla compartida. La usan el envío
+// real y la vista previa de "Probar este paso" para que ambos coincidan.
+export async function renderEmailHtml(input: {
+  subject: string;
+  message: string;
+  isHtml?: boolean | undefined;
+}): Promise<string> {
+  const { subject, message, isHtml } = input;
+  const isDesigned = isHtml === true && message.includes("<!--dr-blocks:");
+  if (isDesigned) {
+    return message;
+  }
+  return renderEmailLayout({
+    preheader: subject,
+    bodyHtml: isHtml ? message : textToHtml(message),
+    supportEmail: await getSupportEmail(),
+  });
+}
+
 // Proveedor por defecto: el correo se envía con Resend (mailer) dentro de la
 // plantilla compartida. El texto del mensaje se escapa antes de insertarlo.
 class DefaultProvider implements MessageProvider {
@@ -58,15 +78,7 @@ class DefaultProvider implements MessageProvider {
       throw new Error("El contacto no tiene un correo para enviarle el email.");
     }
     const finalSubject = subject?.trim() || `Mensaje de ${BRAND_NAME}`;
-    // Los correos armados con el constructor de bloques ya traen su diseño.
-    const isDesigned = isHtml === true && message.includes("<!--dr-blocks:");
-    const html = isDesigned
-      ? message
-      : renderEmailLayout({
-          preheader: finalSubject,
-          bodyHtml: isHtml ? message : textToHtml(message),
-          supportEmail: await getSupportEmail(),
-        });
+    const html = await renderEmailHtml({ subject: finalSubject, message, isHtml });
     const result = await sendEmail({ to, subject: finalSubject, html });
     if (!result.sent) {
       throw new Error(result.error ?? "Resend rechazó el envío del correo.");

@@ -26,6 +26,7 @@ import {
   ChevronDown,
   Ellipsis,
   Filter,
+  FlaskConical,
   PanelRight,
   Play,
   Plus,
@@ -95,6 +96,7 @@ import {
   EnrollmentHistory,
   ExecutionLogs,
 } from "@/components/automations/AutomationInsights";
+import { TestStepDialog } from "@/components/automations/TestStepDialog";
 import { VariableTextarea } from "@/components/automations/VariableTextarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -122,6 +124,7 @@ import type {
   AutomationDefinition,
   EmailDomain,
   EmailTemplate,
+  StepTestResult,
   UserInformation,
 } from "@/types";
 
@@ -179,7 +182,7 @@ export function AutomationEditorPage() {
   const isNew = !automationId || automationId === "new";
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { expireSession } = useAuth();
+  const { expireSession, session } = useAuth();
   const runMutation = useMutationHandler();
 
   const [steps, setSteps] = useState<Step[]>(initialSteps);
@@ -206,6 +209,12 @@ export function AutomationEditorPage() {
   >("builder");
   // Ejecución manual ("Ejecutar"): diálogo de selección de contacto.
   const [runOpen, setRunOpen] = useState(false);
+  // "Probar este paso": paso abierto en el diálogo y anillo de estado del nodo.
+  const [testStepId, setTestStepId] = useState<string | null>(null);
+  const [testRing, setTestRing] = useState<{
+    nodeId: string;
+    result: StepTestResult["result"];
+  } | null>(null);
   // "sample" = deja que el servidor elija un contacto de muestra.
   const [runContactId, setRunContactId] = useState("sample");
   const [contacts, setContacts] = useState<UserInformation[]>([]);
@@ -847,6 +856,11 @@ export function AutomationEditorPage() {
     function onDeleteNote(event: Event) {
       removeNote((event as CustomEvent<{ nodeId: string }>).detail.nodeId);
     }
+    function onTest(event: Event) {
+      const { nodeId } = (event as CustomEvent<{ nodeId: string }>).detail;
+      openStepTest(nodeId);
+    }
+    window.addEventListener("automation:test-step", onTest);
     window.addEventListener("automation:edit-step", onEdit);
     window.addEventListener("automation:duplicate-step", onDuplicate);
     window.addEventListener("automation:delete-step", onDelete);
@@ -855,6 +869,7 @@ export function AutomationEditorPage() {
     window.addEventListener("automation:duplicate-note", onDuplicateNote);
     window.addEventListener("automation:delete-note", onDeleteNote);
     return () => {
+      window.removeEventListener("automation:test-step", onTest);
       window.removeEventListener("automation:edit-step", onEdit);
       window.removeEventListener("automation:duplicate-step", onDuplicate);
       window.removeEventListener("automation:delete-step", onDelete);
@@ -864,6 +879,50 @@ export function AutomationEditorPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [steps, notes]);
+
+  // Un flujo nuevo aún no existe en el servidor: hay que guardarlo antes.
+  function openStepTest(nodeId: string) {
+    if (isNew) {
+      toast.info("Guarda el flujo primero", {
+        description: "Probar un paso usa la versión guardada del flujo.",
+      });
+      return;
+    }
+    setTestStepId(nodeId);
+  }
+
+  // El anillo de estado es transitorio: desaparece solo.
+  useEffect(() => {
+    if (!testRing) {
+      return;
+    }
+    const timer = window.setTimeout(() => setTestRing(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [testRing]);
+
+  // Nodos del lienzo con el resultado reciente de "Probar este paso".
+  const builderNodes = useMemo<EditorNode[]>(
+    () =>
+      testRing
+        ? rfNodes.map((node) =>
+            node.id === testRing.nodeId && node.type !== "note"
+              ? ({
+                  ...node,
+                  data: {
+                    ...(node.data as StepData),
+                    __test: { result: testRing.result },
+                  },
+                } as EditorNode)
+              : node,
+          )
+        : rfNodes,
+    [rfNodes, testRing],
+  );
+
+  const testStep = useMemo(
+    () => steps.find((step) => step.id === testStepId) ?? null,
+    [steps, testStepId],
+  );
 
   function updateSwitchCase(index: number, value: string) {
     const cases = [...(selectedStep?.data.cases ?? [])];
@@ -1335,7 +1394,7 @@ export function AutomationEditorPage() {
             onDrop={onCanvasDrop}
           >
             <ReactFlow
-              nodes={rfNodes}
+              nodes={builderNodes}
               edges={flowEdges}
               nodeTypes={nodeTypes}
               edgeTypes={edgeTypes}
@@ -1513,6 +1572,7 @@ export function AutomationEditorPage() {
                   })
                 }
                 onRemove={removeSelected}
+                onTest={() => openStepTest(selectedStep.id)}
               />
             ) : null}
           </CardContent>
@@ -1830,6 +1890,22 @@ export function AutomationEditorPage() {
         </DialogContent>
       </Dialog>
 
+      <TestStepDialog
+        key={testStepId ?? "none"}
+        open={testStepId !== null && testStep !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setTestStepId(null);
+          }
+        }}
+        automationId={automationId ?? ""}
+        step={testStep}
+        contacts={contacts}
+        currentUserId={session?.user.id}
+        flushSave={autosave.saveNow}
+        onResult={(nodeId, result) => setTestRing({ nodeId, result })}
+      />
+
       <Dialog open={runOpen} onOpenChange={setRunOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -1901,6 +1977,7 @@ type StepConfigProps = {
   onAddCase: () => void;
   onRemoveCase: (index: number) => void;
   onRemove: () => void;
+  onTest: () => void;
 };
 
 function StepConfig({
@@ -1913,6 +1990,7 @@ function StepConfig({
   onAddCase,
   onRemoveCase,
   onRemove,
+  onTest,
 }: StepConfigProps) {
   const { data } = step;
   // Catálogo de etiquetas de la subcuenta; incluye el valor ya guardado
@@ -2515,6 +2593,18 @@ function StepConfig({
           })}
         </div>
       </div>
+
+      {data.kind !== "trigger" && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="justify-self-start"
+          onClick={onTest}
+        >
+          <FlaskConical data-icon="inline-start" aria-hidden="true" />
+          Probar este paso
+        </Button>
+      )}
 
       {data.kind !== "trigger" && (
         <Button

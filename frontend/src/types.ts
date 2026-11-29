@@ -581,6 +581,14 @@ export interface AutomationRun {
   events: AutomationRunEvent[];
 }
 
+/** Resultado de "Probar este paso" (un solo nodo, sin inscribir al contacto). */
+export interface StepTestResult {
+  result: AutomationEventResult;
+  detail: string;
+  /** Solo en pasos de correo: asunto y HTML con las variables ya resueltas. */
+  preview?: { subject: string; html: string };
+}
+
 /** Mensaje del stream SSE de ejecución en vivo. */
 export interface AutomationStreamUpdate {
   automationId: string;

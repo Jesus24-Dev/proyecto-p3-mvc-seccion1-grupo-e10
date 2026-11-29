@@ -6,7 +6,7 @@ import {
 import type { AutomationResponse } from "./automation.types.js";
 import type { ErrorResponse } from "../../shared/error.responses.types.js";
 import type { CreateAutomationBody, TestSendBody } from "./automation.schema.js";
-import type { RunAutomationBody } from "./run.schema.js";
+import type { RunAutomationBody, TestStepBody } from "./run.schema.js";
 import {
   runRepo,
   subscribeAutomationUpdates,
@@ -17,6 +17,8 @@ import {
   NoProviderError,
   type Channel,
 } from "./engine/providers.js";
+import { testStep, StepTestError } from "./engine/testStep.js";
+import { recordAudit } from "../Audit/audit.helper.js";
 import { sendEmail } from "../../shared/mailer.js";
 import { resolveAgencyScope, resolveWriteScope, scopeAllowsAgency } from "../Auth/agencyScope.js";
 
@@ -162,6 +164,43 @@ export class AutomationController {
                 return res.status(error.statusCode).json({"status": "error", "message": error.message})
             }
             return res.status(500).json({"status": "error", "message": "No se pudo ejecutar la automatización."})
+        }
+    }
+
+    // "Probar este paso": ejecuta un solo nodo contra un contacto, sin inscribirlo
+    // ni crear una ejecución. Los efectos del paso ocurren de verdad.
+    public testStep = async (req: Request<{id: string, nodeId: string}, {}, TestStepBody>, res: Response) => {
+        try {
+            const {id, nodeId} = req.params;
+            const existing = await this.automationService.getAutomationById(id);
+            if (!existing) {
+                return res.status(404).json({"status": "error", "message": "La automatización solicitada no existe."})
+            }
+            const scope = await resolveWriteScope(req);
+            if (!scopeAllowsAgency(scope, existing.agency_id)) {
+                return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
+            }
+            const contact = await runRepo.loadContact(req.body.contact_id);
+            if (!contact) {
+                return res.status(404).json({"status": "error", "message": "El contacto de prueba no existe."})
+            }
+            if (!scopeAllowsAgency(scope, contact.agency_id)) {
+                return res.status(403).json({"status": "error", "message": "No tienes permiso para gestionar datos de esa agencia."})
+            }
+            const outcome = await testStep(existing.definition, nodeId, contact.id, runRepo);
+            await recordAudit(req, {
+                action: "automation.test_step",
+                entity: "automation",
+                entity_id: id,
+                detail: `Probó el paso ${nodeId} del flujo "${existing.name}" con el contacto ${contact.id}: ${outcome.result}`,
+                agency_id: existing.agency_id,
+            });
+            return res.status(200).json(outcome);
+        } catch (error) {
+            if (error instanceof StepTestError) {
+                return res.status(error.statusCode).json({"status": "error", "message": error.message})
+            }
+            return res.status(500).json({"status": "error", "message": "No se pudo probar el paso."})
         }
     }
 

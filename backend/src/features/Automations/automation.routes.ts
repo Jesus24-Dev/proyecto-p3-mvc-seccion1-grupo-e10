@@ -7,7 +7,7 @@ import {
   UpdateAutomationSchema,
   TestSendSchema,
 } from "./automation.schema.js";
-import { RunAutomationSchema } from "./run.schema.js";
+import { RunAutomationSchema, TestStepSchema } from "./run.schema.js";
 import { validate } from "../../shared/validate.js";
 import { requireAdmin, requireAdminQueryToken } from "../Auth/auth.middleware.js";
 
@@ -29,6 +29,7 @@ router.get('/:id', controller.getAutomationById);
 router.get('/:id/runs', controller.listRuns);
 router.post('/', validate(CreateAutomationSchema), controller.createAutomation);
 router.post('/:id/run', validate(RunAutomationSchema), controller.runAutomation);
+router.post('/:id/steps/:nodeId/test', validate(TestStepSchema), controller.testStep);
 router.post('/:id/runs/:runId/retry', controller.retryRun);
 router.put('/:id', validate(UpdateAutomationSchema), controller.updateAutomation);
 router.delete('/:id', controller.deleteAutomation);

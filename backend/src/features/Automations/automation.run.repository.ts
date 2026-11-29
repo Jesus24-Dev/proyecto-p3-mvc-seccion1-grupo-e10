@@ -125,6 +125,7 @@ export class AutomationRunRepository {
         last_name: true,
         phone: true,
         tags: true,
+        agency_id: true,
         user: { select: { email: true } },
         packages: {
           orderBy: { created_at: "desc" },

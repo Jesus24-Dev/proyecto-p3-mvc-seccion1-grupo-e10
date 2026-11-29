@@ -9,3 +9,12 @@ export const RunAutomationSchema = z.object({
 });
 
 export type RunAutomationBody = z.infer<typeof RunAutomationSchema>["body"];
+
+// "Probar este paso": el contacto contra el que se ejecuta el nodo.
+export const TestStepSchema = z.object({
+  body: z.object({
+    contact_id: z.guid({ message: "Elige un contacto de prueba válido" }),
+  }),
+});
+
+export type TestStepBody = z.infer<typeof TestStepSchema>["body"];

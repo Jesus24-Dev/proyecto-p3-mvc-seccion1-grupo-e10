@@ -94,6 +94,40 @@ function scalarFor(data: StepData, ctx: EngineContext): string {
   }
 }
 
+// Asunto y cuerpo finales de un paso de correo (plantilla o texto propio) con
+// las variables del contacto ya resueltas. Compartido por el envío real y la
+// vista previa de "Probar este paso".
+export async function resolveEmailContent(
+  data: StepData,
+  ctx: EngineContext,
+  repo: AutomationRunRepository,
+): Promise<
+  | { ok: true; subject: string; message: string; isHtml: boolean }
+  | { ok: false; error: string }
+> {
+  let rawBody = data.body ?? "";
+  let rawSubject = data.subject ?? "";
+  // Modo plantilla: asunto y cuerpo salen de la plantilla guardada.
+  if (data.email_mode === "template") {
+    const template = data.template_id
+      ? await repo.findEmailTemplate(data.template_id)
+      : null;
+    if (!template) {
+      return { ok: false, error: "La plantilla de correo ya no existe." };
+    }
+    rawBody = template.body;
+    rawSubject = template.subject;
+  }
+  // Cuerpo HTML (plantillas): se escapan los valores de las variables.
+  const isHtml = /<[a-z][\s\S]*>/i.test(rawBody);
+  return {
+    ok: true,
+    subject: interpolate(rawSubject, ctx),
+    message: interpolate(rawBody, ctx, { escapeHtml: isHtml }),
+    isHtml,
+  };
+}
+
 // Ejecuta un nodo (excepto "wait", que gestiona el motor) y devuelve el
 // resultado + la salida por la que continúa el flujo.
 export async function executeNode(
@@ -253,33 +287,17 @@ export async function executeNode(
     }
 
     case "send_email": {
-      let rawBody = data.body ?? "";
-      let rawSubject = data.subject ?? "";
-      // Modo plantilla: asunto y cuerpo salen de la plantilla guardada.
-      if (data.email_mode === "template") {
-        const template = data.template_id
-          ? await repo.findEmailTemplate(data.template_id)
-          : null;
-        if (!template) {
-          return {
-            result: "ERROR",
-            detail: "La plantilla de correo ya no existe.",
-            branchId: "out",
-          };
-        }
-        rawBody = template.body;
-        rawSubject = template.subject;
+      const content = await resolveEmailContent(data, ctx, repo);
+      if (!content.ok) {
+        return { result: "ERROR", detail: content.error, branchId: "out" };
       }
-      // Cuerpo HTML (plantillas): se escapan los valores de las variables.
-      const isHtml = /<[a-z][\s\S]*>/i.test(rawBody);
-      const message = interpolate(rawBody, ctx, { escapeHtml: isHtml });
       try {
         const { detail } = await getMessageProvider().send({
           channel: "send_email",
           to: ctx.vars.email || "",
-          message,
-          isHtml,
-          subject: interpolate(rawSubject, ctx),
+          message: content.message,
+          isHtml: content.isHtml,
+          subject: content.subject,
         });
         return { result: "OK", detail, branchId: "out" };
       } catch (error) {

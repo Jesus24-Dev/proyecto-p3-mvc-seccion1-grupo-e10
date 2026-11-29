@@ -45,6 +45,7 @@ import type {
   UpdateStagePayload,
   PublicTracking,
   SaveAutomationPayload,
+  StepTestResult,
   SaveSmartListPayload,
   SmartList,
   Tag,
@@ -603,6 +604,12 @@ export const automationsApi = {
       method: "POST",
       body: JSON.stringify(contactId ? { contact_id: contactId } : {}),
     }),
+  // "Probar este paso": ejecuta UN nodo del flujo guardado contra un contacto.
+  testStep: (id: string, nodeId: string, contactId: string) =>
+    request<StepTestResult>(
+      `/automations/${id}/steps/${encodeURIComponent(nodeId)}/test`,
+      { method: "POST", body: JSON.stringify({ contact_id: contactId }) },
+    ),
   runs: (id: string) => request<AutomationRun[]>(`/automations/${id}/runs`),
   // Reintenta una ejecución: "full" (reinscribe) o "failed" (pasos fallidos).
   retryRun: (id: string, runId: string, mode: "full" | "failed") =>

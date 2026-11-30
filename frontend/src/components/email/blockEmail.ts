@@ -241,3 +241,118 @@ export function parseEmail(html: string): EmailDocument {
 export function isBlockEmail(html: string): boolean {
   return MARKER.test(html);
 }
+
+/**
+ * Convierte HTML libre (p. ej. el que devuelve la IA) en bloques editables:
+ * h1–h3 → Título, p/div → Texto, listas → Texto con viñetas, enlaces sueltos →
+ * Botón, hr → Separador, img → Imagen. Se pierde el formato en línea (negritas),
+ * a cambio de bloques que el usuario puede editar uno por uno.
+ */
+export function htmlToBlocks(html: string): EmailBlock[] {
+  if (typeof DOMParser === "undefined" || !html.trim()) {
+    return html.trim() ? [{ id: nextId(), type: "html", code: html }] : [];
+  }
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const blocks: EmailBlock[] = [];
+  const clean = (value: string | null | undefined) =>
+    (value ?? "").replace(/\s+/g, " ").trim();
+  // Texto de un párrafo conservando los <br> como saltos de línea.
+  const textWithBreaks = (el: Element) => {
+    const copy = el.cloneNode(true) as Element;
+    copy.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
+    return (copy.textContent ?? "")
+      .split("\n")
+      .map((line) => line.replace(/\s+/g, " ").trim())
+      .filter(Boolean)
+      .join("\n");
+  };
+
+  const visit = (node: Element) => {
+    const tag = node.tagName.toLowerCase();
+    if (tag === "h1" || tag === "h2" || tag === "h3") {
+      const text = clean(node.textContent);
+      if (text) {
+        blocks.push({
+          id: nextId(),
+          type: "heading",
+          text,
+          level: Number(tag[1]) as 1 | 2 | 3,
+          align: "left",
+        });
+      }
+      return;
+    }
+    if (tag === "ul" || tag === "ol") {
+      const items = Array.from(node.querySelectorAll("li"))
+        .map((li, index) => {
+          const text = clean(li.textContent);
+          return text ? `${tag === "ol" ? `${index + 1}.` : "•"} ${text}` : "";
+        })
+        .filter(Boolean);
+      if (items.length) {
+        blocks.push({ id: nextId(), type: "text", text: items.join("\n"), align: "left" });
+      }
+      return;
+    }
+    if (tag === "hr") {
+      blocks.push({ id: nextId(), type: "divider" });
+      return;
+    }
+    if (tag === "img") {
+      blocks.push({
+        id: nextId(),
+        type: "image",
+        src: node.getAttribute("src") ?? "",
+        alt: node.getAttribute("alt") ?? "",
+        href: "",
+        align: "center",
+        width: 100,
+      });
+      return;
+    }
+    // Un párrafo que solo contiene un enlace se trata como botón.
+    const onlyLink =
+      tag === "a"
+        ? node
+        : node.children.length === 1 &&
+            node.children[0].tagName.toLowerCase() === "a" &&
+            clean(node.textContent) === clean(node.children[0].textContent)
+          ? node.children[0]
+          : null;
+    if (onlyLink) {
+      blocks.push({
+        id: nextId(),
+        type: "button",
+        label: clean(onlyLink.textContent) || "Ver más",
+        href: onlyLink.getAttribute("href") ?? "https://",
+        align: "center",
+      });
+      return;
+    }
+    // Contenedores sin texto propio: recorrer sus hijos.
+    const blockChildren = Array.from(node.children).filter((child) =>
+      /^(p|div|h1|h2|h3|ul|ol|table|tbody|tr|td|section|hr|img)$/i.test(child.tagName),
+    );
+    if (blockChildren.length && tag !== "p") {
+      blockChildren.forEach(visit);
+      return;
+    }
+    const text = textWithBreaks(node);
+    if (text) {
+      blocks.push({ id: nextId(), type: "text", text, align: "left" });
+    }
+  };
+
+  Array.from(doc.body.children).forEach(visit);
+  const loose = clean(
+    Array.from(doc.body.childNodes)
+      .filter((n) => n.nodeType === 3)
+      .map((n) => n.textContent)
+      .join(" "),
+  );
+  if (loose) {
+    blocks.push({ id: nextId(), type: "text", text: loose, align: "left" });
+  }
+  return blocks.length ? blocks : [{ id: nextId(), type: "html", code: html }];
+}
+

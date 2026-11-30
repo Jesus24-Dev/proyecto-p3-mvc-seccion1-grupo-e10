@@ -5,7 +5,12 @@ import { toast } from "sonner";
 import { aiApi, automationsApi, emailTemplatesApi } from "@/api";
 import { RichEmailEditor } from "@/components/email/RichEmailEditor";
 import { BlockEmailBuilder } from "@/components/email/BlockEmailBuilder";
-import { isBlockEmail } from "@/components/email/blockEmail";
+import {
+  htmlToBlocks,
+  isBlockEmail,
+  parseEmail,
+  serializeEmail,
+} from "@/components/email/blockEmail";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -139,17 +144,33 @@ export function EmailTemplateEditorPage() {
 
   async function generateWithAi() {
     if (!aiPrompt.trim()) {
+      setAiError("Escribe una descripción del correo para generarlo con IA.");
       return;
     }
     setAiLoading(true);
     setAiError(null);
     const failure = await runMutation(async () => {
       const result = await aiApi.email(aiPrompt.trim());
-      setForm((current) => ({
-        ...current,
-        subject: result.subject || current.subject,
-        body: result.body || current.body,
-      }));
+      setForm((current) => {
+        if (!result.body) {
+          return { ...current, subject: result.subject || current.subject };
+        }
+        // En modo Bloques, el HTML de la IA se convierte en bloques editables
+        // (conservando los ajustes de diseño actuales) en lugar de un único
+        // bloque HTML crudo.
+        const body =
+          bodyMode === "blocks"
+            ? serializeEmail({
+                blocks: htmlToBlocks(result.body),
+                settings: parseEmail(current.body).settings,
+              })
+            : result.body;
+        return {
+          ...current,
+          subject: result.subject || current.subject,
+          body,
+        };
+      });
     });
     setAiLoading(false);
     if (failure) {
@@ -301,7 +322,7 @@ export function EmailTemplateEditorPage() {
                   type="button"
                   className={AI_BUTTON_CLASS}
                   onClick={() => void generateWithAi()}
-                  disabled={aiLoading || !aiPrompt.trim()}
+                  disabled={aiLoading}
                 >
                   <Sparkles data-icon="inline-start" aria-hidden="true" />
                   {aiLoading ? "Generando…" : "Generar"}
